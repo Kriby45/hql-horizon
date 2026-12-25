@@ -1,0 +1,64 @@
+id = "hql"
+name = "Hypixel Quality Life - (HQL)"
+version = "1.0.0"
+description = "Every Hypixel SkyBlock item beside your inventory, with a search box. R shows how an item is made, U what it is used in. Your whole storage on one screen, prices, a HUD, events, help for fishing and experiments, a scoreboard of your own, player profiles with /pv. Settings and themes: /hql."
+authors = ["Kriby45"]
+credits = "Items and recipes from the NotEnoughUpdates item repository (MIT, Copyright (c) 2020 Moulberry) and its contributors. Minion experience figures and the ways through the islands from the SkyHanni repository (MIT, Copyright (c) 2022 hannibal2). Diana's burrows, spade guess, trackers and party commands after SBO (Apache-2.0, SkyblockOverhaul)."
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+http = true
+game = "26.4.1"
+horizon = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
+
+[[native.mixin]]
+id = "chat_copy"
+target = "horizon_client::game::chat::Game::chat_click"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/chat_copy.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "chat_middle"
+target = "horizon_client::game::chat::Game::draw_chat"
+kind = "HEAD"
+helper = "src/mixins/chat_middle.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "chat_filter"
+target = "horizon_client::game::chat::Game::draw_chat"
+kind = "MODIFY_ARG"
+selector = "self.ui.chat.set_search"
+argument = 1
+ordinal = 0
+require = 1
+helper = "src/mixins/chat_filter.rs"
+bindings = [{ name = "query", ty = "Option<&str>", value = "$value" }]
+
+[[native.mixin]]
+id = "chat_stack"
+target = "horizon_client_render::chat::Chat::push_message"
+kind = "HEAD"
+helper = "src/mixins/chat_stack.rs"
+bindings = [{ name = "chat", ty = "&mut Chat", value = "&mut *self" }, { name = "message", ty = "&mut Message", value = "&mut message" }, { name = "focused", ty = "bool", value = "focused" }]
+
+[[native.mixin]]
+id = "sidebar"
+target = "horizon_client::game::scoreboard::Game::draw_scoreboard"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/sidebar.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]
+
+[[native.mixin]]
+id = "sign_search"
+target = "horizon_client::game::sign_edit::Game::close_sign_editor"
+kind = "HEAD"
+helper = "src/mixins/sign_search.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
