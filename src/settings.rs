@@ -226,7 +226,7 @@ pub const SWITCHES: [(&str, bool); 530] = [
     ("minion_next", true),
     ("bits_worth", true),
     ("ah_copy", true),
-    ("guard_value", true),
+    ("guard_value", false),
     ("dye_hex", true),
     ("npc_players", true),
     ("old_hands", true),
