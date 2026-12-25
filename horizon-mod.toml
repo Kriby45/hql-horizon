@@ -1,9 +1,9 @@
 id = "hql"
 name = "Hypixel Quality Life - (HQL)"
 version = "1.0.0"
-description = "Every Hypixel SkyBlock item beside your inventory, with a search box. R shows how an item is made, U what it is used in. Your whole storage on one screen, prices, a HUD, events, help for fishing and experiments, a scoreboard of your own, player profiles with /pv. Settings and themes: /hql."
+description = "An all-in-one companion for Hypixel SkyBlock: every item and its recipes beside your inventory, your whole storage on one screen, prices, a HUD you can move, event timers, and help for slayers, mining, farming, foraging, fishing, Diana, the Rift and more. Open its menu with /hql."
 authors = ["Kriby45"]
-credits = "Items and recipes from the NotEnoughUpdates item repository (MIT, Copyright (c) 2020 Moulberry) and its contributors. Minion experience figures and the ways through the islands from the SkyHanni repository (MIT, Copyright (c) 2022 hannibal2). Diana's burrows, spade guess, trackers and party commands after SBO (Apache-2.0, SkyblockOverhaul)."
+credits = "Features inspired by NotEnoughUpdates, SkyHanni, Skyblocker and SkyblockOverhaul. Developed with Claude: Opus 5.6."
 license = "MIT"
 api = "0.2"
 side = "client"
