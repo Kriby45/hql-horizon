@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "made_for": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+  "made_for": "fbf1ec3bd1fa6b7749fb4e9c66f58f94a2e6c5b6",
   "entries": [
     {
       "id": "capability:horizon:items",
@@ -68,7 +68,7 @@
     },
     {
       "id": "game:fn:horizon_client::game::chat::Game::chat_click",
-      "hash": "620bca08d5103c74624cd2fe62aa87687413fc5f690583180fb573df5d9f6a57"
+      "hash": "b36bbac2b1586e246442cc43c2e57b5ad56353fa9af14bcbe0475d5c07cd0a77"
     },
     {
       "id": "game:fn:horizon_client::game::chat::Game::draw_chat",
@@ -76,7 +76,7 @@
     },
     {
       "id": "game:fn:horizon_client::game::scoreboard::Game::draw_scoreboard",
-      "hash": "8c51feb68549b80c9fce18d38325f58186b29346a2f1aef873c0f73c09e21566"
+      "hash": "6e08e7eb93e896252c1b997696d5ab52f768779d81d1f5fa0d39cedbf9e76d93"
     },
     {
       "id": "game:fn:horizon_client::game::sign_edit::Game::close_sign_editor",
@@ -607,6 +607,10 @@
       "hash": "28317e0a3067bbf8e4b480b186a1248f"
     },
     {
+      "id": "handle:LevelRef::weather",
+      "hash": "06b3d4e71cea5a3a3d81806d62539595"
+    },
+    {
       "id": "handle:LevelRef::world_border",
       "hash": "998981cac4c9a972c11091a9481e4a4f"
     },
@@ -629,6 +633,10 @@
     {
       "id": "handle:LivingRef::effect",
       "hash": "c741d10ec10d777d73d9778975776e8c"
+    },
+    {
+      "id": "handle:LivingRef::effects",
+      "hash": "bac776b59a6c417f3e97a1ae273a1637"
     },
     {
       "id": "handle:LivingRef::entity",
@@ -709,6 +717,14 @@
     {
       "id": "handle:MobRef::target",
       "hash": "74a356186cb0115e7aebb3fb7b34d516"
+    },
+    {
+      "id": "handle:ModRegistry::new",
+      "hash": "13633a8176050be8b73925a6c900615e"
+    },
+    {
+      "id": "handle:ModRegistryEntry::name",
+      "hash": "6e13608c76e72908f099fca64eaa3cad"
     },
     {
       "id": "handle:NoteInstrument::ALL",
@@ -823,6 +839,10 @@
       "hash": "c5ec2b43a4f2be4040d8e5c6317f1c4b"
     },
     {
+      "id": "handle:Registrar::register",
+      "hash": "d020b9fe8b8ad8ace39dac167cf08c07"
+    },
+    {
       "id": "handle:RegistrationContext::message",
       "hash": "5b614b5825f5d5b4937cb4f3f11c6468"
     },
@@ -861,6 +881,10 @@
     {
       "id": "handle:SettingSpec::store",
       "hash": "f76f04c631e985b1863bc21c6442ec6f"
+    },
+    {
+      "id": "handle:SettingSpec::text",
+      "hash": "f7bb19eca2fc61b91f7efc86264f9143"
     },
     {
       "id": "handle:SettingSpec::toggle",
@@ -1147,6 +1171,10 @@
       "hash": "d437e58cfdab7730b4fa7ca4ff3051bc"
     },
     {
+      "id": "hook:chat_history_capacity",
+      "hash": "eb2c1a6abd4f84b72fca4b77f8191bea"
+    },
+    {
       "id": "hook:client_block_changed",
       "hash": "a8bfb96d83f7db7973ec8f2c7eaba5f7"
     },
@@ -1161,6 +1189,14 @@
     {
       "id": "hook:client_block_changed.pos",
       "hash": "8a54a0b6e4e2531e20dbcaa1077e6b42"
+    },
+    {
+      "id": "hook:client_chat_clear",
+      "hash": "95efacac9fe52b6cab164a179261e6b7"
+    },
+    {
+      "id": "hook:client_chat_clear.cancelled",
+      "hash": "1dc419b485189f44f8cf5b8ccc1295a8"
     },
     {
       "id": "hook:client_chat_received",
@@ -1305,6 +1341,26 @@
     {
       "id": "hook:entity_outline.outline",
       "hash": "2e51432921848d86fa447bb896f0ae4a"
+    },
+    {
+      "id": "hook:extract_block_screen_effect",
+      "hash": "b4fe1dfcd555df503198ca6a14e24014"
+    },
+    {
+      "id": "hook:extract_block_screen_effect.cancelled",
+      "hash": "21a152150614fba1f1e08559f4fe114d"
+    },
+    {
+      "id": "hook:extract_block_screen_effect.effect",
+      "hash": "76962689852cf068f336bb3a5bcc2166"
+    },
+    {
+      "id": "hook:extract_block_screen_effect.pos",
+      "hash": "ea29781a3083b5472e44ad6a717a2032"
+    },
+    {
+      "id": "hook:extract_block_screen_effect.state",
+      "hash": "f1e64c00dd0182c297c3fd2e6ea3ca32"
     },
     {
       "id": "hook:gather_skipped_attribute_tooltips",
@@ -1645,6 +1701,18 @@
     {
       "id": "hook:render_tooltip_gather_components.stack",
       "hash": "2c501f8e846085ad65518626c8adf96c"
+    },
+    {
+      "id": "hook:render_weather",
+      "hash": "b4fe1dfcd555df503198ca6a14e24014"
+    },
+    {
+      "id": "hook:render_weather.camera",
+      "hash": "593115f915f469122e387051cda6eed3"
+    },
+    {
+      "id": "hook:render_weather.cancelled",
+      "hash": "62744e29dc5097bc889c7795dc4d6004"
     },
     {
       "id": "hook:screen",
@@ -2055,8 +2123,16 @@
       "hash": "7e5b5faf028f8f8ffa7da8e6c128b11c"
     },
     {
+      "id": "method:Hooks::chat_history_capacity",
+      "hash": "a3483991768f89f0853b05027295f920"
+    },
+    {
       "id": "method:Hooks::client_block_changed",
       "hash": "b9fe392c31cc8c6e5aa1cf29c84144a3"
+    },
+    {
+      "id": "method:Hooks::client_chat_clear",
+      "hash": "4d4a033fc74a8a6586e389a659cf8e66"
     },
     {
       "id": "method:Hooks::client_chat_received",
@@ -2101,6 +2177,10 @@
     {
       "id": "method:Hooks::entity_outline",
       "hash": "1b7fcf6500ed51e31963937362fafcb7"
+    },
+    {
+      "id": "method:Hooks::extract_block_screen_effect",
+      "hash": "bcc10d7e97ce4c23c20db9fc469a2c1f"
     },
     {
       "id": "method:Hooks::gather_skipped_attribute_tooltips",
@@ -2187,6 +2267,10 @@
       "hash": "331a994b54270580969563334476c1ea"
     },
     {
+      "id": "method:Hooks::render_weather",
+      "hash": "96fb9276b610a2d81e37d311f24c52eb"
+    },
+    {
       "id": "method:Hooks::screen_char_typed_pre",
       "hash": "d99a914ce0843b0aa45be9242d4e260d"
     },
@@ -2248,6 +2332,13 @@
     {
       "id": "method:LoopContext::side",
       "hash": "38a0dc49fa1d3351d5484f95495c02cb"
+    },
+    {
+      "id": "method:ParticlesRegistrar::particle_key",
+      "hash": "7d356f10b9d354c6faa49ebdf2f64c8d",
+      "reached_from": [
+        "trait:Registrar"
+      ]
     },
     {
       "id": "method:ResourceHandler::amount",
@@ -2700,6 +2791,13 @@
       ]
     },
     {
+      "id": "method:prelude::NetworkClientHost::clear_chat",
+      "hash": "1bba3112ea7094541d041d7591a54d31",
+      "reached_from": [
+        "trait:ClientHost"
+      ]
+    },
+    {
       "id": "method:prelude::NetworkClientHost::send_chat",
       "hash": "10172bc575765247556d6d23c4b34715",
       "reached_from": [
@@ -2952,6 +3050,10 @@
     {
       "id": "trait:Messages",
       "hash": "f180869612de98e207238ace823c8407"
+    },
+    {
+      "id": "trait:ParticlesRegistrar",
+      "hash": "e2cde1a0bfba965c2c15677b5bc613cc"
     },
     {
       "id": "trait:Players",
@@ -3302,6 +3404,29 @@
       "hash": "868cbdb647684d0c5bcfb4ebf522dd11"
     },
     {
+      "id": "type:BlockScreenEffect",
+      "hash": "46f99a423e16f9128ac7ffeca1671690",
+      "impls": [
+        "Clone",
+        "Copy",
+        "Debug",
+        "Eq",
+        "PartialEq"
+      ]
+    },
+    {
+      "id": "type:BlockScreenEffect.Block",
+      "hash": "b0eb3368b683141f6af06122c77f903c"
+    },
+    {
+      "id": "type:BlockScreenEffect.Fire",
+      "hash": "b0eb3368b683141f6af06122c77f903c"
+    },
+    {
+      "id": "type:BlockScreenEffect.Water",
+      "hash": "b0eb3368b683141f6af06122c77f903c"
+    },
+    {
       "id": "type:BlockShapes",
       "hash": "af9ca6ca069faa7a811f2bd91230fdc1",
       "impls": [
@@ -3383,7 +3508,7 @@
         "mouse_sensitivity",
         "cinematic_camera_enabled"
       ],
-      "built_at": "src/lib.rs:3071"
+      "built_at": "src/lib.rs:3115"
     },
     {
       "id": "type:CalculatePlayerTurnEvent.cinematic_camera_enabled",
@@ -3434,7 +3559,19 @@
       ]
     },
     {
+      "id": "type:CameraOverlay.Equipment",
+      "hash": "1fc6fb451c255f1bbd165a73a52a1007"
+    },
+    {
+      "id": "type:CameraOverlay.Portal",
+      "hash": "1fc6fb451c255f1bbd165a73a52a1007"
+    },
+    {
       "id": "type:CameraOverlay.PowderSnow",
+      "hash": "1fc6fb451c255f1bbd165a73a52a1007"
+    },
+    {
+      "id": "type:CameraOverlay.Vignette",
       "hash": "1fc6fb451c255f1bbd165a73a52a1007"
     },
     {
@@ -3448,7 +3585,7 @@
         "alpha",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:CameraOverlayPreEvent.alpha",
@@ -3478,6 +3615,16 @@
       ]
     },
     {
+      "id": "type:ChatHistoryCapacityEvent",
+      "hash": "af9ca6ca069faa7a811f2bd91230fdc1",
+      "built": "full",
+      "fields_hash": "1f1026e87fc193d0d370ba19b9945714",
+      "fields": [
+        "vanilla"
+      ],
+      "built_at": "src/lib.rs:91"
+    },
+    {
       "id": "type:ClientBlockChangedEvent",
       "hash": "b85c928b116ba7e2e6348f4381fa8060",
       "built": "full",
@@ -3489,7 +3636,7 @@
         "new",
         "predicted"
       ],
-      "built_at": "src/lib.rs:95"
+      "built_at": "src/lib.rs:98"
     },
     {
       "id": "type:ClientBlockChangedEvent.new",
@@ -3502,6 +3649,21 @@
     {
       "id": "type:ClientBlockChangedEvent.pos",
       "hash": "51b74330a22b200261b56a8a0383045d"
+    },
+    {
+      "id": "type:ClientChatClearEvent",
+      "hash": "af9ca6ca069faa7a811f2bd91230fdc1",
+      "built": "full",
+      "fields_hash": "4ba7ffb64425c5ed1f414a772ced6321",
+      "fields": [
+        "clear_sent",
+        "cancelled"
+      ],
+      "built_at": "src/lib.rs:91"
+    },
+    {
+      "id": "type:ClientChatClearEvent.cancelled",
+      "hash": "c6865218518e04b842552fc1fcd8f94c"
     },
     {
       "id": "type:ClientChatReceivedEvent",
@@ -3517,7 +3679,7 @@
         "message",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:93"
+      "built_at": "src/lib.rs:96"
     },
     {
       "id": "type:ClientChatReceivedEvent.cancelled",
@@ -3564,7 +3726,7 @@
         "token",
         "outcome"
       ],
-      "built_at": "src/lib.rs:93"
+      "built_at": "src/lib.rs:96"
     },
     {
       "id": "type:ClientHttpResponseEvent.outcome",
@@ -3590,7 +3752,7 @@
       "fields": [
         "dimension"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:ClientLivingSnapshot",
@@ -3605,6 +3767,10 @@
     {
       "id": "type:ClientLivingSnapshot.alive",
       "hash": "a436a09f45737ee63566fec60c0c7dba"
+    },
+    {
+      "id": "type:ClientLivingSnapshot.effects",
+      "hash": "57a5ce49a6ca63f67cd99dc93b658331"
     },
     {
       "id": "type:ClientLivingSnapshot.entity",
@@ -3666,7 +3832,7 @@
         "packet",
         "body"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:ClientPacketBodyEvent.body",
@@ -3684,7 +3850,7 @@
       "fields": [
         "packet"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:ClientPacketEvent.packet",
@@ -3699,7 +3865,7 @@
         "packet",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:ClientPacketSendEvent.cancelled",
@@ -3720,7 +3886,7 @@
         "velocity",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:ClientParticleAddedEvent.cancelled",
@@ -3793,7 +3959,7 @@
       "hash": "af9ca6ca069faa7a811f2bd91230fdc1",
       "built": "full",
       "fields_hash": "e3b0c44298fc1c149afbf4c8996fb924",
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:ClipBlock",
@@ -3900,7 +4066,7 @@
         "command",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:CommandEvent.cancelled",
@@ -4032,7 +4198,7 @@
         "modifiers",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:93"
+      "built_at": "src/lib.rs:96"
     },
     {
       "id": "type:ContainerMouseInputPreEvent.cancelled",
@@ -4271,7 +4437,7 @@
         "kind",
         "outline"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:EntityOutlineEvent.entity_id",
@@ -4405,6 +4571,37 @@
       "hash": "09cf53613455dd3a2a01f97f6911f450"
     },
     {
+      "id": "type:ExtractBlockScreenEffectEvent",
+      "hash": "af9ca6ca069faa7a811f2bd91230fdc1",
+      "built": "full",
+      "fields_hash": "3ce90a46b4dfcca1280aeeaa691024af",
+      "fields": [
+        "effect",
+        "state",
+        "pos",
+        "partial_tick",
+        "custom_draw",
+        "cancelled"
+      ],
+      "built_at": "src/lib.rs:91"
+    },
+    {
+      "id": "type:ExtractBlockScreenEffectEvent.cancelled",
+      "hash": "2167fc105b5627e9b7d0cee3516543a5"
+    },
+    {
+      "id": "type:ExtractBlockScreenEffectEvent.effect",
+      "hash": "e38d3c07d10ab4a7a753cf0555d93efc"
+    },
+    {
+      "id": "type:ExtractBlockScreenEffectEvent.pos",
+      "hash": "4b666dd41f4a4455f9aa9b12e106c607"
+    },
+    {
+      "id": "type:ExtractBlockScreenEffectEvent.state",
+      "hash": "3e7c2d21ce749aebe6c99898c8355df9"
+    },
+    {
       "id": "type:FogData",
       "hash": "af9ca6ca069faa7a811f2bd91230fdc1",
       "impls": [
@@ -4490,7 +4687,7 @@
         "skipped_ids",
         "skipped_groups"
       ],
-      "built_at": "src/lib.rs:94"
+      "built_at": "src/lib.rs:97"
     },
     {
       "id": "type:GatherSkippedAttributeTooltipsEvent.player",
@@ -4596,7 +4793,7 @@
         "layer",
         "draw"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:GuiLayerPostEvent.draw",
@@ -4616,7 +4813,7 @@
         "draw",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:GuiLayerPreEvent.cancelled",
@@ -4732,18 +4929,7 @@
         "Debug",
         "PartialEq"
       ],
-      "built": "full",
-      "fields_hash": "a6010b4e1e5a01c3c2e763b241131364",
-      "fields": [
-        "block_x",
-        "block_y",
-        "block_z",
-        "x",
-        "y",
-        "z",
-        "block"
-      ],
-      "built_at": "src/combat.rs:146"
+      "built": "none"
     },
     {
       "id": "type:Hit.block",
@@ -4883,7 +5069,7 @@
         "action",
         "modifiers"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:InputKeyEvent.action",
@@ -4943,7 +5129,7 @@
         "swing_hand",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:InteractionKeyMappingTriggeredEvent.attempt",
@@ -5180,7 +5366,7 @@
         "pressed",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:KeyMappingPreEvent.cancelled",
@@ -5417,6 +5603,16 @@
       "hash": "e4109014a3fa384a1fda64a33d19dd85"
     },
     {
+      "id": "type:ModRegistry",
+      "hash": "cfbb31524e5d74f573a27a0983c28ead",
+      "built": "none"
+    },
+    {
+      "id": "type:ModRegistryEntry",
+      "hash": "cfbb31524e5d74f573a27a0983c28ead",
+      "built": "none"
+    },
+    {
       "id": "type:ModelError",
       "hash": "6fa6b9ef5c0ec4cda16800c710d41145",
       "impls": [
@@ -5468,7 +5664,7 @@
       "fields": [
         "cancelled"
       ],
-      "built_at": "src/lib.rs:93"
+      "built_at": "src/lib.rs:96"
     },
     {
       "id": "type:MouseGrabPreEvent.cancelled",
@@ -5592,7 +5788,7 @@
         "original_pitch",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:PlayLevelSoundAtPositionEvent.cancelled",
@@ -5637,7 +5833,7 @@
         "original",
         "sound"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:PlaySoundEvent.original",
@@ -5748,7 +5944,7 @@
         "yo",
         "cancelled"
       ],
-      "built_at": "src/garden.rs:1077"
+      "built_at": "src/lib.rs:3121"
     },
     {
       "id": "type:PlayerTurnEvent.cancelled",
@@ -5865,7 +6061,7 @@
       "fields": [
         "commands"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:RegisterClientCommandsEvent.commands",
@@ -5941,7 +6137,7 @@
         "fog_type",
         "fog"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:RenderFogEvent.camera",
@@ -5964,7 +6160,7 @@
         "draw",
         "corners"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:RenderGuiPostEvent.corners",
@@ -5984,7 +6180,7 @@
         "draw",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:RenderHandEvent.cancelled",
@@ -6009,7 +6205,7 @@
         "hidden",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:RenderLivingPreEvent.cancelled",
@@ -6039,7 +6235,7 @@
         "visible",
         "text"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:RenderNameTagEvent.entity_id",
@@ -6068,7 +6264,7 @@
         "draw",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:RenderNonLivingPreEvent.cancelled",
@@ -6098,7 +6294,7 @@
         "hidden",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:96"
+      "built_at": "src/lib.rs:99"
     },
     {
       "id": "type:RenderPlayerPreEvent.cancelled",
@@ -6142,7 +6338,7 @@
         "max_width",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:RenderTooltipGatherComponentsEvent.cancelled",
@@ -6159,6 +6355,28 @@
     {
       "id": "type:RenderTooltipGatherComponentsEvent.stack",
       "hash": "c5dc4d30c7c5abd9c668cac1c46a76e7"
+    },
+    {
+      "id": "type:RenderWeatherEvent",
+      "hash": "b85c928b116ba7e2e6348f4381fa8060",
+      "built": "full",
+      "fields_hash": "cb038b117cc936effa0997b6c106348a",
+      "fields": [
+        "dimension",
+        "camera",
+        "partial",
+        "rain",
+        "cancelled"
+      ],
+      "built_at": "src/lib.rs:91"
+    },
+    {
+      "id": "type:RenderWeatherEvent.camera",
+      "hash": "e0d0b2cc143f0fe74e98a2116964d151"
+    },
+    {
+      "id": "type:RenderWeatherEvent.cancelled",
+      "hash": "5fc7ac578cfdf3da92ff126588d6c4ee"
     },
     {
       "id": "type:Screen",
@@ -6184,7 +6402,7 @@
         "recipe_book",
         "recipe_book_toggle"
       ],
-      "built_at": "src/chest_tests.rs:2"
+      "built_at": "src/chest_tests.rs:12"
     },
     {
       "id": "type:Screen.height",
@@ -6210,7 +6428,7 @@
         "field",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:91"
+      "built_at": "src/lib.rs:94"
     },
     {
       "id": "type:ScreenCharTypedPreEvent.c",
@@ -6253,7 +6471,7 @@
         "modifiers",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:91"
+      "built_at": "src/lib.rs:94"
     },
     {
       "id": "type:ScreenKeyPressedPreEvent.cancelled",
@@ -6286,7 +6504,7 @@
         "modifiers",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:91"
+      "built_at": "src/lib.rs:94"
     },
     {
       "id": "type:ScreenMouseButtonPressedPreEvent.button",
@@ -6315,7 +6533,7 @@
         "modifiers",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:ScreenMouseButtonReleasedPreEvent.button",
@@ -6345,7 +6563,7 @@
         "modifiers",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:92"
+      "built_at": "src/lib.rs:95"
     },
     {
       "id": "type:ScreenMouseDraggedPreEvent.button",
@@ -6374,7 +6592,7 @@
         "modifiers",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:92"
+      "built_at": "src/lib.rs:95"
     },
     {
       "id": "type:ScreenMouseScrolledPreEvent.cancelled",
@@ -6401,7 +6619,7 @@
         "draw",
         "screen"
       ],
-      "built_at": "src/lib.rs:93"
+      "built_at": "src/lib.rs:96"
     },
     {
       "id": "type:ScreenRenderBackgroundEvent.draw",
@@ -6420,7 +6638,7 @@
         "draw",
         "screen"
       ],
-      "built_at": "src/lib.rs:92"
+      "built_at": "src/lib.rs:95"
     },
     {
       "id": "type:ScreenRenderForegroundEvent.draw",
@@ -6442,7 +6660,7 @@
         "horizontal_offset",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:90"
+      "built_at": "src/lib.rs:93"
     },
     {
       "id": "type:ScreenRenderInventoryMobEffectsEvent.cancelled",
@@ -6461,7 +6679,7 @@
         "draw",
         "screen"
       ],
-      "built_at": "src/lib.rs:93"
+      "built_at": "src/lib.rs:96"
     },
     {
       "id": "type:ScreenRenderPostEvent.draw",
@@ -6481,7 +6699,7 @@
         "screen",
         "cancelled"
       ],
-      "built_at": "src/lib.rs:93"
+      "built_at": "src/lib.rs:96"
     },
     {
       "id": "type:ScreenRenderPreEvent.cancelled",
@@ -6711,6 +6929,10 @@
       "hash": "1ace911f008bdd141afa947c4ce3a327"
     },
     {
+      "id": "type:SoundPlay.effects",
+      "hash": "0c7645cdf5225e64b96b4fc55958adfc"
+    },
+    {
       "id": "type:SoundPlay.identifier",
       "hash": "2678745478e84dfa8fe5a806378ac35e"
     },
@@ -6856,7 +7078,7 @@
         "view",
         "draw"
       ],
-      "built_at": "src/carnival.rs:8"
+      "built_at": "src/lib.rs:98"
     },
     {
       "id": "type:SubmitCustomGeometryEvent.draw",
@@ -7256,7 +7478,7 @@
         "smooth",
         "turn"
       ],
-      "built_at": "src/lib.rs:3068"
+      "built_at": "src/lib.rs:3112"
     },
     {
       "id": "type:Zoom.factor",
@@ -7275,7 +7497,7 @@
       "hash": "af9ca6ca069faa7a811f2bd91230fdc1",
       "built": "full",
       "fields_hash": "e3b0c44298fc1c149afbf4c8996fb924",
-      "built_at": "src/lib.rs:3068"
+      "built_at": "src/lib.rs:3112"
     },
     {
       "id": "type:block::block_metadata::BlockStateError",
@@ -7731,7 +7953,7 @@
         "recipe_book_toggle",
         "unplaced"
       ],
-      "built_at": "src/chest_tests.rs:2"
+      "built_at": "src/chest_tests.rs:12"
     },
     {
       "id": "type:wire::published::Screen.height",
