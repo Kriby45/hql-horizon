@@ -238,7 +238,7 @@ impl Player {
     fn new(w: f32, h: f32, tall: f32) -> Self {
         let world = Fake { now: Cell::new(1000), french: lang(include_str!("../assets/hql/lang/fr_fr.json")), set: RefCell::default(), files: RefCell::default(), clipboard: RefCell::default(), shift: Cell::new(false), area: RefCell::default() };
         let window = [((w - 176.0) / 2.0).floor(), ((h - tall) / 2.0).floor(), 176.0, tall];
-        let options = Options { place: Place::Mid, keys: [on("r"), on("u"), on("l"), on("o"), on("b"), on("v"), on("v"), on("g"), on("h"), on("c"), on("n"), on("j"), on("k"), on("y")], picks: [2, 2, 1, 1, 1, 2, 3], everywhere: false, colours: true, theme: 0, accent: 0xFFE5_7E2E, prices: true, span: crate::mytho::Span::Event, stays: crate::coords::USUAL };
+        let options = Options { place: Place::Mid, keys: [on("r"), on("u"), on("l"), on("o"), on("b"), on("v"), on("v"), on("g"), on("h"), on("c"), on("n"), on("j"), on("k"), on("y")], picks: [2, 2, 1, 1, 1, 2, 3], everywhere: false, colours: true, theme: 0, accent: 0xFFE5_7E2E, prices: true, span: crate::mytho::Span::Event, stays: crate::coords::USUAL, blasts: 0 };
         Self { ui: Ui::default(), world, size: [w, h], window, mouse: [1.0, 1.0], options }
     }
     fn look(&mut self) -> String {
@@ -931,6 +931,7 @@ fn the_settings_open_change_and_close() {
         // Every switch is somewhere, and turns; the wheel reaches those further down.
         let mut switches: Vec<_> = crate::settings::SWITCHES.iter().map(|s| s.0).chain(crate::sounds::SOUNDS.iter().map(|s| s.0)).chain(crate::calendar::EVENTS.iter().map(|e| e.key)).collect();
         switches.retain(|s| *s != "enabled");
+        switches.push(crate::blasts::KEY);
         for section in 0..crate::settings::SECTION_COUNT {
             p.ui.menu.unfold();
             p.ui.menu.pick(section);
@@ -1520,6 +1521,9 @@ fn the_chat_is_copied_with_a_button_or_a_key() {
     p.point(|a| a == Action::Settings);
     p.click(0);
     p.ui.menu.pick(CHAT);
+    // The key is the page's last row, under the fold.
+    p.look();
+    p.ui.wheel(&DATA, [400.0, 200.0], -20.0);
     p.point(|a| a == Action::Bind(COPY));
     let last = |p: &Player| p.world.set.borrow().last().cloned();
     // The other buttons are taken as they are; the left one gives up.

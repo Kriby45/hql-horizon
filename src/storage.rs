@@ -344,9 +344,10 @@ impl Storage {
         }
         for n in 0..PAGES {
             let slot = if n < 9 { 9 + n } else { 27 + n - 9 };
-            let there = slots[slot].as_deref().is_some_and(|id| {
-                !["red_stained_glass_pane", "brown_stained_glass_pane", "gray_dye"].iter().any(|none| id.ends_with(none))
-            });
+            // The menu comes in parts, and says what isn't there with an item of its own: a slot with
+            // nothing has yet to come, and tells nothing.
+            let Some(id) = slots[slot].as_deref() else { continue };
+            let there = !["red_stained_glass_pane", "brown_stained_glass_pane", "gray_dye"].iter().any(|none| id.ends_with(none));
             if there != self.pages.contains_key(&n) {
                 if there {
                     self.pages.insert(n, Page::default());

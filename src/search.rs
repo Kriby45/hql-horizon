@@ -1,10 +1,13 @@
 //! The search of the auction house and of the bazaar: a box in the place of Hypixel's sign, over
 //! what was searched for before.
 
+use crate::data::{Data, Goods, Kind};
 use crate::field::Field;
 use crate::paint::{self, Painter, Rect, inside};
-use crate::ui::World;
-use mod_api::DrawContext;
+use crate::price::{self, Prices};
+use crate::ui::{World, drawable};
+use mod_api::{DrawContext, ItemStack};
+use std::collections::HashMap;
 
 /// As many characters as the box takes.
 const MOST: usize = 60;
@@ -13,11 +16,15 @@ const LINE: usize = 15;
 /// How many searches each market keeps.
 const KEPT: usize = 10;
 const ROW: f32 = 14.0;
+/// A row with an item's icon.
+const TALL: f32 = 18.0;
 /// What has a search: the bazaar, the auction house and the museum, as the file names them.
 const NAMES: [&str; 3] = ["bz", "ah", "museum"];
 const FILE: &str = "searches.txt";
 /// How long after the menu the sign may come, in milliseconds.
 const COMING: u64 = 5000;
+/// The letters it takes to be offered names.
+const ENOUGH: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Pick {
@@ -25,6 +32,7 @@ enum Pick {
     Go,
     Past(usize),
     Drop(usize),
+    Hint(usize),
     Clear,
 }
 #[derive(Default)]
@@ -36,12 +44,56 @@ pub struct Search {
     shown: u64,
     /// The searches of each, the last first.
     past: [Vec<String>; 3],
+    /// The names offered for what is written, and what that was.
+    hints: Vec<(String, u32)>,
+    /// The icons drawn for them, by item.
+    icons: HashMap<u32, Option<ItemStack>>,
+    hinted: String,
     loaded: bool,
     scroll: usize,
     list: Rect,
     zones: Vec<(Rect, Pick)>,
     /// Sent: the sign is closing.
     gone: bool,
+}
+
+/// What a market's search is to be given for `item`: no stars, no level, no kind in brackets.
+fn sought(item: &Goods) -> String {
+    let page = item.page();
+    match item.kind {
+        Kind::Pet => page.strip_suffix(" Pet").unwrap_or(&page).to_owned(),
+        _ => page,
+    }
+}
+
+/// The names to offer for `text`, those that begin with it first. On the bazaar only what it
+/// trades, at the auction house only what it does not, once the prices are known.
+pub fn hints(data: &Data, prices: &Prices, market: usize, text: &str) -> Vec<(String, u32)> {
+    let text = text.trim().to_lowercase();
+    // The museum's search takes any item.
+    if text.chars().count() < ENOUGH {
+        return Vec::new();
+    }
+    let traded = |item: &Goods| price::market(data, item.id).iter().any(|id| prices.bazaar(id).is_some());
+    let mut found: Vec<(String, u32)> = Vec::new();
+    let mut later = Vec::new();
+    for i in data.search(&text, None, false) {
+        let item = data.item(i);
+        if item.kind == Kind::Being || (market < 2 && prices.known() && traded(item) != (market == 0)) {
+            continue;
+        }
+        let name = sought(item);
+        if found.iter().chain(&later).any(|n: &(String, u32)| n.0.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        if name.to_lowercase().starts_with(&text) { found.push((name, i)) } else { later.push((name, i)) }
+        if found.len() == KEPT {
+            break;
+        }
+    }
+    found.extend(later);
+    found.truncate(KEPT);
+    found
 }
 
 /// The search as the lines of the sign: a second one when it is too long for the first.
@@ -96,6 +148,8 @@ impl Search {
                 self.past.iter_mut().for_each(|p| p.truncate(KEPT));
             }
             self.field = Field::default();
+            self.hints.clear();
+            self.hinted.clear();
             (self.scroll, self.gone) = (0, false);
         }
         self.shown = now;
@@ -103,6 +157,13 @@ impl Search {
     }
     fn which(&self) -> usize {
         self.market.map_or(0, |m| m.0)
+    }
+    /// Offers names for what is written, when that changed.
+    pub fn suggest(&mut self, data: &Data, prices: &Prices) {
+        if self.hinted != self.field.text {
+            self.hinted.clone_from(&self.field.text);
+            self.hints = hints(data, prices, self.which(), &self.hinted);
+        }
     }
     fn keep(&self, world: &dyn World) {
         let lines = NAMES.iter().zip(&self.past).flat_map(|(name, past)| past.iter().map(move |t| format!("{name}\t{t}\n")));
@@ -132,10 +193,13 @@ impl Search {
         draw.fill([0.0, 0.0, w, h], paint::ink(paint::SHADE));
         let mut p = Painter { draw, mouse, zones: &mut zones, plain };
         let which = self.which();
-        let past = &self.past[which];
+        // While something is written, the names it may be take the place of the past searches.
+        let offering = !self.hinted.trim().is_empty() && self.hinted.trim().chars().count() >= ENOUGH;
+        let past: Vec<String> = if offering { self.hints.iter().map(|h| h.0.clone()).collect() } else { self.past[which].clone() };
+        let tall = if offering { TALL } else { ROW };
         let wide = 240.0f32.min(w - 12.0);
         let (x, y) = (((w - wide) / 2.0).floor(), (h * 0.16).floor().max(4.0));
-        let room = (((h - y - 45.0) / ROW).floor().max(1.0) as usize).min(KEPT);
+        let room = (((h - y - 45.0) / tall).floor().max(1.0) as usize).min(KEPT);
         let fit = room.min(past.len());
         // The box, and its button.
         let go = world.say("hql.seek.go");
@@ -151,10 +215,12 @@ impl Search {
         self.field.draw(&mut p, at, area[2] - 20.0, paint::WHITE, true, world.millis());
         p.button([x + wide - 6.0 - long, y, long, 16.0], &go, false, Pick::Go);
         // What was searched for.
-        p.text(&world.say("hql.find.recent"), x + 7.0, y + 23.0, paint::SOFT);
+        let title = if offering { "hql.seek.hints" } else { "hql.find.recent" };
+        p.text(&world.say(title), x + 7.0, y + 23.0, paint::SOFT);
         if past.is_empty() {
-            p.text(&world.say("hql.seek.none"), x + 7.0, y + 38.0, paint::FAINT);
-        } else {
+            let none = if offering { "hql.seek.nohint" } else { "hql.seek.none" };
+            p.text(&world.say(none), x + 7.0, y + 38.0, paint::FAINT);
+        } else if !offering {
             let clear = world.say("hql.find.clear");
             let long = p.width(&clear);
             let area = [x + wide - 9.0 - long, y + 21.0, long + 4.0, 11.0];
@@ -163,22 +229,34 @@ impl Search {
             p.zone(area, Pick::Clear);
         }
         self.scroll = self.scroll.min(past.len() - fit);
-        self.list = [x, y + 35.0, wide, fit as f32 * ROW];
+        self.list = [x, y + 35.0, wide, fit as f32 * tall];
         for (n, text) in past.iter().enumerate().skip(self.scroll).take(fit) {
-            let row = [x + 4.0, y + 35.0 + (n - self.scroll) as f32 * ROW, wide - 10.0, ROW];
+            let row = [x + 4.0, y + 35.0 + (n - self.scroll) as f32 * tall, wide - 10.0, tall];
             let cross = [row[0] + row[2] - ROW, row[1], ROW, ROW];
             if p.hover(row) {
                 p.fill(row, paint::RAISED);
             }
-            p.zone(row, Pick::Past(n));
-            let shown = p.fit(text, row[2] - 24.0);
-            p.text(&shown, row[0] + 4.0, row[1] + 3.0, paint::WHITE);
-            let colour = if p.hover(cross) { paint::RED } else { paint::FAINT };
-            p.centred("x", cross, colour);
-            p.zone(cross, Pick::Drop(n));
+            p.zone(row, if offering { Pick::Hint(n) } else { Pick::Past(n) });
+            // A name offered has its item's icon at its left.
+            let icon = self.hints.get(n).filter(|_| offering).map(|h| h.1);
+            if let Some(item) = icon
+                && let Some(stack) = self.icons.entry(item).or_insert_with(|| {
+                    world.stack(&drawable(crate::DATA.item(item).snbt, |model| world.has_model(model)))
+                })
+            {
+                p.draw.gui_draw_item_with(stack, [row[0] + 2.0, row[1] + 1.0], Some(""));
+            }
+            let left = if offering { 22.0 } else { 4.0 };
+            let shown = p.fit(text, row[2] - 20.0 - left);
+            p.text(&shown, row[0] + left, row[1] + ((tall - 8.0) / 2.0).floor(), paint::WHITE);
+            if !offering {
+                let colour = if p.hover(cross) { paint::RED } else { paint::FAINT };
+                p.centred("x", cross, colour);
+                p.zone(cross, Pick::Drop(n));
+            }
         }
         if past.len() > fit {
-            let track = [x + wide - 4.0, y + 35.0, 1.0, fit as f32 * ROW];
+            let track = [x + wide - 4.0, y + 35.0, 1.0, fit as f32 * tall];
             let knob = (track[3] * fit as f32 / past.len() as f32).max(6.0);
             let at = self.scroll as f32 / (past.len() - fit) as f32;
             p.fill([track[0], track[1] + ((track[3] - knob) * at).round(), 1.0, knob], paint::ORANGE);
@@ -195,6 +273,10 @@ impl Search {
             Pick::Go => return self.send(world, self.field.text.clone()),
             Pick::Past(n) => {
                 let text = self.past[which].get(n)?.clone();
+                return self.send(world, text);
+            }
+            Pick::Hint(n) => {
+                let text = self.hints.get(n)?.0.clone();
                 return self.send(world, text);
             }
             Pick::Drop(n) => {
@@ -216,6 +298,7 @@ impl Search {
     }
     pub fn typed(&mut self, c: char) {
         self.field.insert(&c.to_string(), MOST);
+        self.scroll = 0;
     }
     /// A key; what to send, if it does.
     pub fn key(&mut self, world: &dyn World, key: &str, control: bool) -> Option<String> {

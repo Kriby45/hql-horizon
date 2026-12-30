@@ -546,6 +546,8 @@ pub fn clock(seconds: u64) -> String {
 }
 
 /// The number `text` starts with, and what follows.
+/// How long what an ability took shows, in milliseconds.
+const SPENT: u64 = 1500;
 fn number(text: &str) -> Option<(f32, &str)> {
     let end = text.find(|c: char| !c.is_ascii_digit() && c != ',').unwrap_or(text.len());
     let value = text[..end].replace(',', "").parse().ok()?;
@@ -575,6 +577,13 @@ fn stat(part: &str, first: bool) -> Option<(Kind, [f32; 2])> {
     let whole = sign == '❈' || rest.ends_with("Defense") || (colour == 'a' && !sign.is_ascii() && rest.chars().count() == 1);
     // It has no most: this is the part of the damage it stops.
     whole.then_some((Defense, [value, value + 100.0]))
+}
+
+/// The mana an ability took, as the bar tells it: "-250 Mana (Wither Impact)".
+fn taken(part: &str) -> Option<f32> {
+    let text = plain(part);
+    let (cost, rest) = number(text.trim().strip_prefix('-')?)?;
+    rest.starts_with(" Mana (").then_some(cost)
 }
 
 /// Whether a block of the mines is of use in `area`.
@@ -636,6 +645,10 @@ pub struct Hud {
     pub soulflow: Option<String>,
     health: Stat,
     mana: Stat,
+    /// What the last ability took, and since when it has shown.
+    spent: Option<(f32, Option<u64>)>,
+    /// The ability the last line of the bar told of.
+    cast: String,
     defense: Stat,
     vitality: Stat,
     pub speed: Option<f32>,
@@ -690,7 +703,7 @@ impl Default for Hud {
     fn default() -> Self {
         Self {
             spots: home(), read: false, editor: None, frames: (0, 0), last: 0, fps: None, ages: VecDeque::new(), ping: None, trips: VecDeque::new(),
-            time: String::new(), soulflow: None, health: None, mana: None, defense: None, vitality: None, speed: None, xp: None,
+            time: String::new(), soulflow: None, health: None, mana: None, spent: None, cast: String::new(), defense: None, vitality: None, speed: None, xp: None,
             notices: VecDeque::new(), told: 0, seen: 0, bag: BTreeMap::new(), moved: Vec::new(), settles: 0, rings: false, board: Board::default(),
             pet: None, pet_shows: [true, true, false, false], clear: false, quiet: Vec::new(), bait: None, rows: Vec::new(), diana: Default::default(), mining: Default::default(), hollows: None, woods: Default::default(), slay: Default::default(), farm: Default::default(), sea: Default::default(), fest: Default::default(), zone: Default::default(), spans: Default::default(), stays: [STAY; NOTICES.len()], icons: BTreeMap::new(), chosen: BTreeMap::new(),
         }
@@ -1056,7 +1069,11 @@ impl Hud {
     /// Reads the action bar; what is left of it once the bars that show are taken out.
     pub fn read_bar(&mut self, line: &str) -> String {
         let mut left = Vec::new();
+        let (before, mut cast) = (self.mana, String::new());
         for (n, part) in line.split("  ").map(str::trim).filter(|p| !plain(p).trim().is_empty()).enumerate() {
+            if taken(part).is_some() {
+                cast = plain(part).trim().to_owned();
+            }
             let Some((kind, value)) = stat(part, n == 0) else {
                 left.push(part);
                 continue;
@@ -1071,11 +1088,18 @@ impl Hud {
                 left.push(part);
             }
         }
+        // The line stays a while: it is another cast once it names another, or took mana again.
+        let again = before.zip(self.mana).is_some_and(|(old, new)| new[0] < old[0]);
+        if let Some(cost) = taken(&cast) && (cast != self.cast || again) {
+            self.spent = Some((cost, None));
+        }
+        self.cast = cast;
         left.join("     ")
     }
     /// SkyBlock was left.
     pub fn forget(&mut self) {
         (self.health, self.mana, self.defense, self.vitality, self.soulflow) = (None, None, None, None, None);
+        (self.spent, self.cast) = (None, String::new());
         (self.pet, self.bait) = (None, None);
         self.rows.clear();
         self.diana = Default::default();
@@ -1323,6 +1347,9 @@ impl Hud {
     pub fn draw(&mut self, draw: &mut dyn DrawContext, now: u64, texts: bool, skyblock: bool) {
         self.notices.retain(|n| n.until > now);
         self.expire(now);
+        if let Some((_, since)) = &mut self.spent && now.saturating_sub(*since.get_or_insert(now)) >= SPENT {
+            self.spent = None;
+        }
         let screen = draw.size();
         for (spot, (kind, ..)) in self.spots.iter().zip(KINDS) {
             let shows = match kind {
@@ -1347,7 +1374,22 @@ impl Hud {
                 }
                 _ => self.draw_one(kind, draw, at, size, false),
             }
+            if kind == Mana {
+                self.draw_spent(draw, at, size, now);
+            }
         }
+    }
+
+    /// "-250" over the mana bar, rising and fading.
+    fn draw_spent(&self, draw: &mut dyn DrawContext, [x, y]: [f32; 2], [w, h]: [f32; 2], now: u64) {
+        let Some((cost, Some(since))) = self.spent else { return };
+        let age = now.saturating_sub(since);
+        let text = format!("-{cost:.0}");
+        let part = age as f32 / SPENT as f32;
+        let alpha = (255.0 * (2.0 - 2.0 * part).min(1.0)).max(32.0) as u32;
+        let rise = (part * 6.0).round();
+        let top = if y >= 16.0 { y - 9.0 - rise } else { y + h + 1.0 + rise };
+        draw.text(&text, [(x + w - draw.text_width(&text)).floor(), top], alpha << 24 | 0x00FF_5555, true);
     }
 
     pub fn draw_editor(&mut self, p: &mut Painter<'_, Action>, world: &dyn World) {

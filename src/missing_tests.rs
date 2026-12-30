@@ -319,3 +319,29 @@ fn a_tooltip_tells_what_is_in_the_bag() {
     p.point_item("SPEED_ARTIFACT");
     assert!(p.look().contains("Missing"));
 }
+
+#[test]
+fn what_is_written_is_offered_as_names() {
+    use crate::price::{News, Prices};
+    let data = crate::data::Data::load();
+    let unknown = Prices::default();
+    let names = |all: Vec<(String, u32)>| all.into_iter().map(|h| h.0).collect::<Vec<_>>();
+    let hints = |market, text| names(crate::search::hints(&data, &unknown, market, text));
+    // Each name comes with its item, whose icon is drawn.
+    let first = crate::search::hints(&data, &unknown, 1, "atomsp")[0].1;
+    assert_eq!(data.item(first).id, "ATOMSPLIT_KATANA");
+    assert_eq!(hints(1, "atomsp").first().map(String::as_str), Some("Atomsplit Katana"));
+    assert!(hints(1, "a").is_empty() && hints(1, "zzzzqq").is_empty());
+    let many = hints(1, "katana");
+    assert!(many.len() > 1 && many.len() <= 10, "{many:?}");
+    assert!(many.iter().all(|n| !n.contains('\u{a7}') && !n.contains('[')), "{many:?}");
+    // Once the bazaar's goods are known, each market offers its own.
+    let mut prices = Prices::default();
+    let body = r#"{"ENCHANTED_DIAMOND":{"buyPrice":2,"sellPrice":1}}"#;
+    prices.learn(News::Bazaar(crate::price::read_bazaar(body).expect("a bazaar")));
+    let of = |market| names(crate::search::hints(&data, &prices, market, "enchanted diamond"));
+    assert_eq!(of(0), ["Enchanted Diamond"]);
+    // The museum's search offers any item, traded or not, each with its own.
+    assert!(of(2).contains(&"Enchanted Diamond".to_owned()) && hints(2, "atomsp")[0] == "Atomsplit Katana");
+    assert!(!of(1).contains(&"Enchanted Diamond".to_owned()), "{:?}", of(1));
+}

@@ -90,6 +90,8 @@ pub struct Options {
     pub span: crate::mytho::Span,
     /// How long the marks of the chat stay, by its place among the choices.
     pub stays: usize,
+    /// Which explosions are left out, by its place among the choices.
+    pub blasts: usize,
     /// The places chosen among the settings' `PICKS`.
     pub picks: [usize; crate::settings::PICKS.len()],
     /// What items sell for shows in their tooltips, and what is on them beside.

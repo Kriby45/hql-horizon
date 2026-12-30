@@ -226,6 +226,26 @@ fn storage_is_kept_for_each_profile() {
 }
 
 #[test]
+fn an_overview_that_comes_in_parts_forgets_no_page() {
+    let mut p = stocked(640.0, 360.0);
+    p.ui.storage.enter_menu(&p.world, Shown::Overview, 54);
+    let before = p.ui.storage.items().count();
+    let there = |slot: usize| Some(format!("minecraft:{}", if slot < 18 { "ender_chest" } else { "player_head" }));
+    let whole: Vec<_> = (0..54).map(|slot| if (9..18).contains(&slot) || (27..45).contains(&slot) { there(slot) } else { None }).collect();
+    // The first rows came, the backpacks did not yet; then all is there.
+    let mut part = whole.clone();
+    part[18..].fill(None);
+    for slots in [&part, &whole] {
+        p.ui.storage.learn_pages(&p.world, slots);
+        assert_eq!(p.ui.storage.items().count(), before, "what the pages hold is still known");
+    }
+    // One the menu says is not there goes.
+    let mut less = whole;
+    less[27..45].fill(Some("minecraft:gray_dye".into()));
+    p.ui.storage.learn_pages(&p.world, &less);
+    assert!(p.ui.storage.items().all(|(n, _)| n < 9));
+}
+#[test]
 fn a_kept_item_tells_its_own_lines() {
     let text = |s: &str| Tag::String(s.into());
     let map = |all: Vec<(&str, Tag)>| {

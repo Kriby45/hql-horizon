@@ -15,6 +15,25 @@ fn seen(hud: &mut Hud, now: u64, skyblock: bool) -> String {
 }
 
 #[test]
+fn what_an_ability_takes_shows_by_the_mana() {
+    let mut hud = Hud::default();
+    let full = "§c100/100❤     §b500/500✎ Mana";
+    let cast = |mana: u32| format!("§c100/100❤     §b-250 Mana (§6Wither Impact§b)     §b{mana}/500✎ Mana");
+    hud.read_bar(full);
+    assert!(!seen(&mut hud, 1, true).contains("-250"));
+    hud.read_bar(&cast(250));
+    assert!(seen(&mut hud, 100, true).contains("-250"));
+    // The same line again, as the mana comes back, is not another cast.
+    hud.read_bar(&cast(260));
+    assert!(!seen(&mut hud, 1700, true).contains("-250"));
+    hud.read_bar(&cast(270));
+    assert!(!seen(&mut hud, 1800, true).contains("-250"));
+    // Mana taken again is.
+    hud.read_bar(&cast(20));
+    assert!(seen(&mut hud, 1900, true).contains("-250"));
+}
+
+#[test]
 fn the_action_bar_gives_the_bars() {
     let mut hud = Hud::default();
     let line = "§c4766/4766❤     §a436§a❈ Defense     §b1351/1351✎ Mana";

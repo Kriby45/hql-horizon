@@ -2,6 +2,7 @@
 //! right what the chosen one holds, a block for each option, in groups that unfold too.
 
 use crate::hollows::SHOWN;
+use crate::blasts;
 use crate::coords::STAYS;
 use crate::board::Change;
 use crate::calendar::EVENTS;
@@ -14,7 +15,7 @@ use crate::ui::{Action, Options, Place, World};
 use crate::zones;
 
 /// The left column: a name, the section it opens, and whether it is under the one before.
-const SECTIONS: [(&str, usize, bool); 63] = [
+const SECTIONS: [(&str, usize, bool); 64] = [
     ("hql.set.hud", HUD, false),
     ("hql.set.scoreboard", SCOREBOARD, true),
     ("hql.set.pet", PET, true),
@@ -70,6 +71,7 @@ const SECTIONS: [(&str, usize, bool); 63] = [
     ("hql.set.rift", RIFT, false),
     ("hql.set.miscellaneous", INVENTORY, false),
     ("hql.set.inventory", INVENTORY, true),
+    ("hql.set.effects", EFFECTS, true),
     ("hql.set.tooltip", TIPS, true),
     ("hql.set.money", MONEY, true),
     ("hql.set.choc", CHOC, true),
@@ -135,7 +137,9 @@ pub const RIFT: usize = SOON + 20;
 pub const CHOC: usize = SOON + 21;
 /// The Bazaar, the Auction House, and all that is worth coins.
 pub const MONEY: usize = SOON + 22;
-pub const SECTION_COUNT: usize = SOON + 23;
+/// The visual effects that can be left out.
+pub const EFFECTS: usize = SOON + 23;
+pub const SECTION_COUNT: usize = SOON + 24;
 /// The key of Diana's warps, among the keys.
 pub const WARP: usize = 5;
 /// The one that warps the party to a Mineshaft. It may be the same: they never serve in one place.
@@ -175,7 +179,7 @@ pub fn picked(host: &dyn mod_api::ClientHost, n: usize) -> usize {
     host.setting_choice(PICKS[n].0).map_or(PICKS[n].4, |v| (v as usize).min(3))
 }
 /// Every switch and what it starts as, those of the events' popups left out.
-pub const SWITCHES: [(&str, bool); 530] = [
+pub const SWITCHES: [(&str, bool); 547] = [
     ("rift_souls", true),
     ("rift_soulline", true),
     ("rift_ways", true),
@@ -571,6 +575,22 @@ pub const SWITCHES: [(&str, bool); 530] = [
     ("contest_chat", true),
     ("unlock_guide", true),
     ("water_fog", true),
+    ("fx_weather", false),
+    ("fx_fire", false),
+    ("fx_underwater", false),
+    ("fx_portal", false),
+    ("fx_vignette", false),
+    ("fx_pumpkin", false),
+    ("fx_rain", false),
+    ("fx_drips", false),
+    ("fx_water_bits", false),
+    ("fx_lava", false),
+    ("fx_flames", false),
+    ("fx_smoke", false),
+    ("fx_potions", false),
+    ("fx_hits", false),
+    ("fx_blocks", false),
+    ("fx_ambient", false),
     ("lasso_alert", true),
     ("mob_marks", true),
     ("shulker_route", false),
@@ -680,6 +700,7 @@ pub const SWITCHES: [(&str, bool); 530] = [
     ("pet_xp", false),
     ("pet_item", false),
     ("chat_stack", true),
+    ("chat_keep", true),
     ("etherwarp", true),
     ("essence_shop", true),
     ("shard_prices", true),
@@ -740,6 +761,8 @@ enum Row {
     Spans,
     /// How long the marks of the chat stay.
     Stays,
+    /// Which explosions are left out.
+    Blasts,
     /// Switches in a list to tick, that unfolds, under its name.
     Ticks(&'static str, Vec<&'static str>),
     /// How the popups look: a list to choose from that unfolds, and an example under it.
@@ -974,6 +997,12 @@ fn rows(section: usize) -> Vec<Row> {
             all.extend(switches(&["starlyn_shop", "contest_chat", "unlock_guide"]));
             all
         }
+        EFFECTS => {
+            let mut all = vec![Row::Blasts, Row::Title("hql.fx.screen")];
+            all.extend(switches(&crate::effects::SCREEN));
+            all.push(Row::Ticks("hql.fx.particles", crate::effects::FAMILIES.map(|family| family.0).into()));
+            all
+        }
         GALATEA => {
             let mut all = vec![Row::Title("hql.isle.beacon")];
             all.extend(switches(&["beacon_solver", "beacon_alert", "beacon_ray"]));
@@ -1161,7 +1190,7 @@ fn rows(section: usize) -> Vec<Row> {
             all
         }
         CHAT => {
-            let mut all = switches(&["chat_tabs", "chat_prefix", "chat_stack", "chat_coords", "chat_copy"]);
+            let mut all = switches(&["chat_tabs", "chat_prefix", "chat_keep", "chat_stack", "chat_coords", "chat_copy"]);
             all.push(Row::Key(COPY, "key.hql.copy"));
             all
         }
@@ -1177,7 +1206,7 @@ const BAR: f32 = 4.0;
 /// Between two blocks.
 const GAP: f32 = 5.0;
 /// The groups open from the start.
-const OPEN: [&str; 68] = ["hql.zone.g.show", "hql.zone.g.help", "hql.zone.g.track", "hql.zone.g.alert", "hql.zone.g.npc", "hql.zone.g.quests", "hql.zone.g.minions", "hql.zone.g.items", "hql.notif.rift", "hql.notif.combat", "hql.notif.factory", "hql.notif.market", "hql.carn.g.dig", "hql.carn.g.fish", "hql.year.g.jerry", "hql.year.g.city", "hql.year.g.stonks", "hql.year.g.eggs", "hql.year.g.zodiac", "hql.year.g.century", "hql.notif.fishing", "hql.sea.g.line", "hql.sea.g.bait", "hql.sea.g.spots", "hql.sea.g.near", "hql.sea.g.rare", "hql.sea.g.chat", "hql.sea.g.trophy", "hql.sea.g.golden", "hql.fest.g.table", "hql.fest.g.shoot", "hql.fest.g.ice", "hql.fest.g.gifts", "hql.mine.trackers", "hql.notif.farming", "hql.farm.g.hud", "hql.farm.g.comfort", "hql.farm.g.menus", "hql.farm.g.find", "hql.notif.slayer", "hql.slay.g.boss", "hql.slay.g.mini", "hql.slay.g.own", "hql.slay.g.view", "hql.slay.g.quest", "hql.slay.g.fight", "hql.slay.g.loot", "hql.hud.perf", "hql.hud.bars", "hql.isle.honey", "hql.notif.events", "hql.notif.mining", "hql.notif.foraging", "hql.notif.hunt", "hql.wood.tree", "hql.wood.sweep", "hql.isle.beacon", "hql.hunt.mobs", "hql.ch.map", "hql.commissions", "hql.gl.shaft", "hql.coords", "hql.keys", "hql.set.more", "hql.diana.burrows", "hql.set.presets", "hql.set.own", "hql.board.order"];
+const OPEN: [&str; 70] = ["hql.fx.screen", "hql.fx.particles", "hql.zone.g.show", "hql.zone.g.help", "hql.zone.g.track", "hql.zone.g.alert", "hql.zone.g.npc", "hql.zone.g.quests", "hql.zone.g.minions", "hql.zone.g.items", "hql.notif.rift", "hql.notif.combat", "hql.notif.factory", "hql.notif.market", "hql.carn.g.dig", "hql.carn.g.fish", "hql.year.g.jerry", "hql.year.g.city", "hql.year.g.stonks", "hql.year.g.eggs", "hql.year.g.zodiac", "hql.year.g.century", "hql.notif.fishing", "hql.sea.g.line", "hql.sea.g.bait", "hql.sea.g.spots", "hql.sea.g.near", "hql.sea.g.rare", "hql.sea.g.chat", "hql.sea.g.trophy", "hql.sea.g.golden", "hql.fest.g.table", "hql.fest.g.shoot", "hql.fest.g.ice", "hql.fest.g.gifts", "hql.mine.trackers", "hql.notif.farming", "hql.farm.g.hud", "hql.farm.g.comfort", "hql.farm.g.menus", "hql.farm.g.find", "hql.notif.slayer", "hql.slay.g.boss", "hql.slay.g.mini", "hql.slay.g.own", "hql.slay.g.view", "hql.slay.g.quest", "hql.slay.g.fight", "hql.slay.g.loot", "hql.hud.perf", "hql.hud.bars", "hql.isle.honey", "hql.notif.events", "hql.notif.mining", "hql.notif.foraging", "hql.notif.hunt", "hql.wood.tree", "hql.wood.sweep", "hql.isle.beacon", "hql.hunt.mobs", "hql.ch.map", "hql.commissions", "hql.gl.shaft", "hql.coords", "hql.keys", "hql.set.more", "hql.diana.burrows", "hql.set.presets", "hql.set.own", "hql.board.order"];
 /// The lists that unfold too: the lines left out, the look of the popups, the sounds heard.
 const MISSING: &str = "hql.board.missing";
 const STYLE: &str = "hql.notif.style";
@@ -1342,6 +1371,7 @@ fn words(world: &dyn World, row: &Row, title: &str) -> String {
         Row::Place => ["", ".mid", ".left", ".right"].map(|end| say(&format!("option.hql.search_position{end}"))).join(" "),
         Row::Spans => say("hql.diana.span") + " " + &Span::KEYS.map(say).join(" "),
         Row::Stays => format!("{title} waypoint {} {}", say("hql.coords.time"), STAYS.map(|s| say(s.0)).join(" ")),
+        Row::Blasts => format!("{title} hyperion wither impact explosion particles {} {}", say(blasts::NAME), blasts::MODES.map(say).join(" ")),
         Row::Presets => title.to_owned() + " " + &PRESETS.map(|p| say(&format!("hql.theme.{}", p.0))).join(" "),
         Row::Ticks(name, keys) => format!("{title} {} {}", say(name), keys.iter().map(|key| say(&format!("option.hql.{key}"))).collect::<Vec<_>>().join(" ")),
         Row::Mixer | Row::Lines => title.to_owned(),
@@ -1955,6 +1985,10 @@ impl Menu {
                 let all = STAYS.iter().zip(["0", "1", "2", "3", "4", "5"]).enumerate();
                 let all = all.map(|(n, (stay, value))| (stay.0.to_owned(), value, options.stays == n)).collect();
                 choice(p, "hql.coords.time", "waypoint_time", all)
+            }
+            Row::Blasts => {
+                let all = blasts::MODES.into_iter().zip(["0", "1", "2"]).enumerate();
+                choice(p, blasts::NAME, blasts::KEY, all.map(|(n, (name, value))| (name.to_owned(), value, options.blasts == n)).collect())
             }
             Row::Pick(n) => {
                 let (key, name, _, names, _) = PICKS[*n];

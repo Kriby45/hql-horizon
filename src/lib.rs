@@ -5,6 +5,8 @@
 mod aids;
 mod bait;
 mod binds;
+mod blasts;
+mod effects;
 mod board;
 mod buttons;
 mod calendar;
@@ -86,6 +88,7 @@ mod ui;
 mod waters;
 
 use data::Data;
+use mod_api::{ExtractBlockScreenEffectEvent, RenderWeatherEvent, ClientChatClearEvent, ChatHistoryCapacityEvent};
 use mod_api::{
     self, ClientTickPostEvent, Command, CommandEvent, ConfigPath, CrosshairTarget, DrawContext, GuiLayerPostEvent, Hand, HostSide, InputKeyEvent, ClientLevelUnloadEvent, ClientPacketBodyEvent, PlayLevelSoundAtPositionEvent, KeyAction, KeyMappingPreEvent, RegisterClientCommandsEvent, ScreenMouseButtonReleasedPreEvent, KeyConflictContext, KeyRegistration, GuiLayerPreEvent, RenderGuiPostEvent, ClientPacketEvent, ClientPacketSendEvent, MenuClick, MouseButton, ServerboundPlayPacket, SoundPlay, SwapWith, RenderTooltipGatherComponentsEvent, ScreenRenderInventoryMobEffectsEvent, Text, TooltipElement, ClientHost, Flow, Hooks, Identifier, ItemStack, PackType, RegistrationContext, Registrar,
     ScreenCharTypedPreEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
@@ -325,7 +328,15 @@ fn tell_tps(host: &mut dyn ClientHost) {
     let _ = host.chat_line(paint::styled(&line));
 }
 /// Does what a command of ours says: false when it is none.
+fn keeps_chat(host: &dyn ClientHost) -> bool {
+    on(host, "enabled") && on(host, "chat_keep")
+}
+
 fn obey(host: &mut dyn ClientHost, typed: &str) -> bool {
+    if typed.trim() == "chat clear" && keeps_chat(host) {
+        host.clear_chat(false);
+        return true;
+    }
     // Elsewhere they may mean something else.
     if let Some(command) = long(typed).filter(|_| here(host)) {
         later().send.push(command.to_owned());
@@ -528,6 +539,7 @@ fn options(host: &dyn ClientHost) -> Options {
         prices: on(host, "item_prices"),
         span: span(host),
         stays: stays(host),
+        blasts: blasts::chosen(host),
         picks: std::array::from_fn(|n| settings::picked(host, n)),
     }
 }
@@ -1911,6 +1923,13 @@ impl Hooks for Mod {
         registrar
             .register_setting(SettingSpec::choice("notif_style", "hql.notif.style", settings::STYLES, 0))
             .expect("option keys are valid and unique");
+        registrar.register_setting(SettingSpec::choice(blasts::KEY, blasts::NAME, blasts::MODES, 0)).expect("option keys are valid and unique");
+        let _ = blasts::KINDS.set(["minecraft:explosion", "minecraft:explosion_emitter"].map(|id| registrar.particle_key(id)));
+        let mut families = Vec::new();
+        for (n, (_, kinds)) in effects::FAMILIES.iter().enumerate() {
+            families.extend(kinds.iter().map(|id| (registrar.particle_key(&format!("minecraft:{id}")), n as u32)));
+        }
+        let _ = effects::KINDS.set(families);
         for (key, name, _, names, starts) in settings::PICKS {
             registrar.register_setting(SettingSpec::choice(key, name, names, starts as _)).expect("option keys are valid and unique");
         }
@@ -1933,8 +1952,17 @@ impl Hooks for Mod {
     }
 
     fn register_client_commands(&self, _: &mut dyn ClientHost, event: &mut RegisterClientCommandsEvent<'_>) {
-        event.commands.extend(["hql", "hql <search:text>", "hql button", "hql search", "hql shortcut", "hql souls reset", "hql souls all", "hql cats reset", "hql cats all", "hql notif", "hql notif <text:text>", "hql greenhouse", "hql greenhouse <plan:text>", "hql speed <speed:word>", "hql farm start", "pv", "pv <player:word>", "hud", "tps", "sendcoord", "sendcoord <title:text>", "hql route", "hql route <what:text>", "hql way", "hql way <place:text>", "hql mining reset", "hql shard", "hql shard <what:text>"].into_iter().chain(SHORT.map(|s| s.0)).chain(WARPS.iter().copied()).map(Command::new));
+        event.commands.extend(["hql", "hql <search:text>", "hql button", "hql search", "hql shortcut", "hql souls reset", "hql souls all", "hql cats reset", "hql cats all", "hql notif", "hql notif <text:text>", "hql greenhouse", "hql greenhouse <plan:text>", "hql speed <speed:word>", "hql farm start", "pv", "pv <player:word>", "hud", "tps", "sendcoord", "sendcoord <title:text>", "hql route", "hql route <what:text>", "hql way", "hql way <place:text>", "hql mining reset", "hql shard", "hql shard <what:text>", "chat clear"].into_iter().chain(SHORT.map(|s| s.0)).chain(WARPS.iter().copied()).map(Command::new));
     }
+    // The chat stays, whatever changes; `/chat clear` is what empties it.
+    fn client_chat_clear(&self, host: &mut dyn ClientHost, _: &mut ClientChatClearEvent) -> Flow {
+        if keeps_chat(host) { Flow::Cancel } else { Flow::Continue }
+    }
+    fn chat_history_capacity(&self, host: &dyn ClientHost, _: &mut ChatHistoryCapacityEvent) -> Option<u32> {
+        // Asked once, as the game starts: the most the game takes, so that old lines stay too.
+        keeps_chat(host).then_some(16_384)
+    }
+
     fn command(&self, host: &mut dyn ClientHost, event: &mut CommandEvent<'_>) -> Flow {
         if on(host, "enabled") && here(host) && let Some(command) = shortcuts::stands(event.command) {
             later().run.push(command);
@@ -2085,10 +2113,16 @@ impl Hooks for Mod {
         }
     }
     fn client_particle_added(&self, _: &dyn LoopContext, event: &mut ClientParticleAddedEvent<'_>) -> Flow {
-        if slayers::clears(event.position) { Flow::Cancel } else { Flow::Continue }
+        if slayers::clears(event.position) || blasts::clears(event.options.ty, event.position) || effects::clears(event.options.ty) { Flow::Cancel } else { Flow::Continue }
     }
     fn camera_overlay_pre(&self, host: &dyn ClientHost, event: &mut CameraOverlayPreEvent<'_>) -> Flow {
-        if event.overlay == CameraOverlay::PowderSnow && woods::wild() && on(host, "safari_cold") { Flow::Cancel } else { Flow::Continue }
+        if event.overlay == CameraOverlay::PowderSnow && woods::wild() && on(host, "safari_cold") || effects::overlay(host, event.overlay) { Flow::Cancel } else { Flow::Continue }
+    }
+    fn render_weather(&self, host: &mut dyn ClientHost, _: &mut RenderWeatherEvent<'_>) -> Flow {
+        if effects::weather(host) { Flow::Cancel } else { Flow::Continue }
+    }
+    fn extract_block_screen_effect(&self, host: &dyn ClientHost, event: &mut ExtractBlockScreenEffectEvent) -> Flow {
+        if effects::block_overlay(host, event.effect) { Flow::Cancel } else { Flow::Continue }
     }
     fn interaction_key_mapping_triggered(&self, host: &mut dyn ClientHost, event: &mut InteractionKeyMappingTriggeredEvent) -> Flow {
         if event.key == InteractionKey::Attack && lockable(host) && garden::holds_back(host, event.attempt == InteractionAttempt::Press) {
@@ -2142,6 +2176,7 @@ impl Hooks for Mod {
         }
         if event.packet.id.path() == "use_item" {
             digs::uses(host);
+            blasts::uses(host);
         }
         if event.packet.id.path() == "use_item_on" {
             digs::opens(host);
@@ -2261,6 +2296,8 @@ impl Hooks for Mod {
         digs::follow(host);
         woods::follow(host);
         slayers::follow(host);
+        blasts::follow(host);
+        effects::follow(host);
         garden::follow(host);
         waters::follow(host);
         feasts::follow(host);
@@ -2627,7 +2664,14 @@ impl Hooks for Mod {
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
         if searching(host, event.screen.id) {
             let plain = !dress(host);
-            searches().draw(event.draw, &Game(host), event.screen.mouse, plain);
+            // The window's lock first, as where the menus are read.
+            let mut search = {
+                let ui = ui();
+                let mut search = searches();
+                search.suggest(&DATA, &ui.prices);
+                search
+            };
+            search.draw(event.draw, &Game(host), event.screen.mouse, plain);
             return;
         }
         if event.screen.id.ends_with("sign_edit") {
