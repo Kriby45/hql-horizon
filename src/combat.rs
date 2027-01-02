@@ -10,7 +10,7 @@ use crate::digs::held_id;
 use crate::haul::{Kind, RUNS};
 use crate::plots::number;
 use crate::waters::Bag;
-use crate::zones::{self, At, Block, Cx, Heard, Mark, Sight, Thing};
+use crate::zones::{self, At, Block, Cx, Heard, Mark, Point, Sight, Thing};
 use crate::{Game, diana};
 use mod_api::ItemStack;
 use std::collections::{BTreeMap, HashMap};
@@ -182,6 +182,8 @@ pub struct Combat {
     last_beast: Option<(String, u64)>,
     hunted: Option<(String, u64)>,
     flares: HashMap<u32, u64>,
+    /// The ground under each orb and flare, as it was first seen: they bob, their circle doesn't.
+    bases: HashMap<u32, Point>,
     /// When each ability is ready again, and what the items of the hotbar can do.
     rests: HashMap<String, u64>,
     skills: Vec<(u64, Vec<(String, f64, bool)>)>,
@@ -409,6 +411,14 @@ impl Combat {
             }
         }
     }
+    fn base(&mut self, s: &Sight, id: u32, at: Point) -> Point {
+        *self.bases.entry(id).or_insert_with(|| {
+            let [x, y, z] = at.map(|n| n.floor() as i32);
+            let solid = |y: i32| s.block([x, y, z]).is_some_and(|b| !b.ends_with("air"));
+            let ground = (0..8).map(|down| y - down).find(|y| solid(*y)).map_or(at[1] - 1.0, |y| f64::from(y + 1));
+            [at[0], ground, at[2]]
+        })
+    }
     fn orbs(&mut self, s: &Sight, c: &mut Cx) {
         let mut lines: Vec<String> = Vec::new();
         for t in s.things().iter().filter(|t| t.kind == "armor_stand") {
@@ -417,7 +427,8 @@ impl Combat {
                 let far = s.far(t.at);
                 let line = if far < *reach { format!("{shown} §b{left}s §a{far:.0}m") } else { format!("§8{} {left}s §c{far:.0}m", plain(shown)) };
                 if s.on("orb_range") {
-                    c.wires.extend(zones::circle([t.at[0], t.at[1] - 1.0, t.at[2]], *reach, if far < *reach { 0x55_FF55 } else { 0xFF_5555 }));
+                    let base = self.base(s, t.entity.id(), t.at);
+                    c.wires.extend(zones::circle(base, *reach, if far < *reach { 0x55_FF55 } else { 0xFF_5555 }));
                 }
                 lines.push(line);
                 if far < *reach && left == 5 {
@@ -426,6 +437,10 @@ impl Combat {
             } else if t.name.is_empty() && let Some((_, shown)) = s.skin(t, false).and_then(|k| FLARES.iter().find(|f| f.0 == k)) {
                 let left = BURNS.saturating_sub(s.now - *self.flares.entry(t.entity.id()).or_insert(s.now)) / 1000;
                 let far = s.far(t.at);
+                if s.on("orb_range") {
+                    let base = self.base(s, t.entity.id(), t.at);
+                    c.wires.extend(zones::circle(base, FLARE_REACH, if far < FLARE_REACH { 0x55_FF55 } else { 0xFF_5555 }));
+                }
                 lines.push(format!("{shown} §b{} {}{far:.0}m", time(left as f64), if far < FLARE_REACH { "§a" } else { "§c" }));
                 if left == 10 {
                     c.remind("pop_orb", 3000, s.now, &plain(shown), s.say("hql.orb.ends"));

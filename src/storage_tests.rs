@@ -269,3 +269,72 @@ fn a_kept_item_tells_its_own_lines() {
     assert_eq!(stack::described(Some(&patch), "x".into()), ["§r§d§lHyper§r§6ion", "§r§7Gear"]);
     assert_eq!(stack::described(None, "Stone".into()), ["Stone"]);
 }
+
+#[test]
+fn the_storage_window_moves_and_is_sized() {
+    let mut p = stocked(853.0, 480.0);
+    p.ui.storage.enter_menu(&p.world, Shown::Page(0), 54);
+    p.look();
+    let was = p.ui.storage.rect().unwrap();
+    p.mouse = [was[0] + 3.0, was[1] + 2.0];
+    assert!(p.click(0));
+    assert!(p.ui.storage.drag([3.0, 2.0]));
+    p.ui.storage.release();
+    p.look();
+    let now = p.ui.storage.rect().unwrap();
+    assert_eq!([now[0], now[1], now[2], now[3]], [0.0, 0.0, was[2], was[3]]);
+    // By its corner: one column, and shorter.
+    p.point(|a| a == Action::Store(Store::Grip));
+    assert!(p.click(0));
+    p.ui.storage.drag([190.0, 200.0]);
+    p.ui.storage.release();
+    p.look();
+    let small = p.ui.storage.rect().unwrap();
+    assert!(small[2] < was[2] && small[3] == 200.0, "{small:?}");
+    // The other button gives it back to the screen.
+    p.mouse = [small[0] + 3.0, small[1] + 2.0];
+    p.click(1);
+    p.look();
+    assert_eq!(p.ui.storage.rect().unwrap(), was);
+}
+#[test]
+fn a_transparent_storage_draws_nothing_twice() {
+    let mut p = stocked(640.0, 360.0);
+    p.ui.storage.enter_menu(&p.world, Shown::Page(0), 54);
+    p.ui.storage.clear = true;
+    p.look();
+    assert!(p.ui.storage.patches(true).is_empty() && p.ui.storage.patches(false).is_empty());
+    assert_eq!(crate::faded::faded(0xFF12_3456), 0x7212_3456);
+}
+#[test]
+fn the_storage_has_other_layouts() {
+    let mut p = stocked(853.0, 480.0);
+    p.ui.storage.enter_menu(&p.world, Shown::Page(0), 54);
+    p.look();
+    // The list on the left, then the inventory on the left too, pages closer.
+    for what in [Store::Nav, Store::Aside, Store::Dense] {
+        p.point(|a| a == Action::Store(what));
+        assert!(p.click(0));
+        p.look();
+    }
+    let rect = p.ui.storage.rect().unwrap();
+    assert!(rect[0] >= 0.0 && rect[0] + rect[2] <= 853.0, "{rect:?}");
+    assert!(p.ui.storage.patches(false).is_empty());
+    let slots = p.ui.storage.slots();
+    let shown: Vec<_> = slots.iter().flatten().collect();
+    assert!(shown.iter().all(|a| a[0] >= rect[0] && a[0] + 16.0 <= rect[0] + rect[2] && a[1] + 16.0 <= rect[1] + rect[3]));
+    for (i, a) in shown.iter().enumerate() {
+        assert!(shown[..i].iter().all(|b| !overlaps([a[0], a[1], 16.0, 16.0], [b[0], b[1], 16.0, 16.0])));
+    }
+    // The inventory is left of the open page.
+    assert!(slots[54].unwrap()[0] < slots[9].unwrap()[0]);
+    // On a screen too small for both, they are left out.
+    let mut small = stocked(320.0, 240.0);
+    small.ui.storage.enter_menu(&small.world, Shown::Page(0), 54);
+    small.look();
+    small.point(|a| a == Action::Store(Store::Aside));
+    small.click(0);
+    small.look();
+    let rect = small.ui.storage.rect().unwrap();
+    assert!(rect[0] >= 0.0 && rect[0] + rect[2] <= 320.0, "{rect:?}");
+}

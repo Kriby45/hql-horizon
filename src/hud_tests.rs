@@ -163,9 +163,33 @@ fn hud_moves_each_block_and_keeps_it() {
     p.click(0);
     p.look();
     assert_eq!(place(&p, 0), from);
+    // The wheel sizes the block under the pointer.
+    p.point(|a| a == Action::Hud(Move::Pick(0)));
+    p.ui.wheel(&super::DATA, p.mouse, 1.0);
+    p.look();
+    p.look();
+    assert!(place(&p, 0)[2] > from[2] && place(&p, 0)[3] > from[3]);
     p.point(|a| a == Action::Hud(Move::Shut));
     p.click(0);
     assert!(!p.ui.hud.editing());
+}
+
+#[test]
+fn the_editor_shows_the_blocks_of_the_island_chosen() {
+    let mut p = Player::new(640.0, 360.0, 166.0);
+    p.ui.show_hud();
+    *p.world.area.borrow_mut() = "Hub".into();
+    let farms = |p: &Player| p.ui.zones().iter().any(|z| matches!(z.1, Action::Hud(Move::Pick(n)) if (hud::FARM_AT..hud::SEA_AT).contains(&n)));
+    let log = p.look();
+    assert!(log.contains("\t> Hub\n") && !farms(&p));
+    p.point(|a| a == Action::Hud(Move::Isles));
+    assert!(p.click(0));
+    picture("hql-hud-isles", &p.look());
+    let garden = crate::shortcuts::ISLANDS.iter().position(|i| *i == "Garden");
+    p.point(|a| a == Action::Hud(Move::Isle(garden)));
+    assert!(p.click(0));
+    let log = p.look();
+    assert!(log.contains("\t> Garden\n") && farms(&p));
 }
 
 /// The editor shows what is of use where the player is, and all of that can be moved.

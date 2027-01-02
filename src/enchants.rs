@@ -25,7 +25,7 @@ const KINDS: [(&str, &[&str]); 23] = [
     ("LONGSWORD", &[MELEE]),
     ("GAUNTLET", &[MELEE, MINE, "efficiency fortune silk_touch"]),
     ("FISHING WEAPON", &[MELEE, "angler blessing caster expertise frail luck_of_the_sea lure magnet spiked_hook ultimate_flash piscary"]),
-    ("BOW", &["aiming chance cubism dragon_hunter flame impaling infinite_quiver looting_new piercing overload power punch snipe ultimate_soul_eater ultimate_chimera ultimate_swarm ultimate_wise ultimate_rend ultimate_reiterate smoldering ultimate_inferno ultimate_fatal_tempo tabasco vicious toxophilite"]),
+    ("BOW", &["aiming cubism dragon_hunter flame impaling infinite_quiver looting_new piercing overload power punch snipe ultimate_soul_eater ultimate_chimera ultimate_swarm ultimate_wise ultimate_rend ultimate_reiterate smoldering ultimate_inferno ultimate_fatal_tempo tabasco vicious toxophilite"]),
     ("AXE", &["efficiency looting_new silk_touch absorb karma petalfall ultimate_first_impression ultimate_missile"]),
     ("PICKAXE", &[MINE]),
     ("DRILL", &[MINE]),
@@ -281,4 +281,20 @@ mod tests {
         // What takes none says nothing.
         assert!(missing(&item(&[]), &lines(&["Bone", "COMMON"])).is_empty() && missing(&item(&[]), &lines(&["RARE ACCESSORY"])).is_empty());
     }
+}
+/// Whether the line under the name only tells of Depth Strider, which the enchantments further
+/// down tell again.
+pub fn told_twice(lines: &[String]) -> bool {
+    let Some(head) = lines.get(1).map(|line| line.trim()) else { return false };
+    let level = head.strip_prefix("Depth Strider ");
+    level.is_some_and(|l| matches!(l, "I" | "II" | "III"))
+        && lines[2..].iter().any(|line| line.split(',').any(|one| one.trim() == head))
+}
+
+#[test]
+fn depth_strider_is_told_once() {
+    let lines = |all: &[&str]| all.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert!(told_twice(&lines(&["Boots", "Depth Strider III", "Health: +1", "", "Legion V, Depth Strider III, Growth VI"])));
+    assert!(!told_twice(&lines(&["Boots", "Health: +1", "", "Depth Strider III"])));
+    assert!(!told_twice(&lines(&["Boots", "Depth Strider III", "Health: +1"])));
 }

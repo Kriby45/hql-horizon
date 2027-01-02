@@ -151,3 +151,91 @@ fn the_packets_tell_heads_and_items() {
     assert_eq!((carries(&[42, 16, 15, 0x90, 6, 0xFF]), carries(&[42, 16, 15, 0]), carries(&[42, 9, 3, 1])), (Some((42, true)), Some((42, false)), None));
     let _ = TARANTULA;
 }
+
+#[test]
+fn rng_meter_entries_tell_their_cost_and_name() {
+    let all = |lines: &[&str]| lines.iter().map(|l| (*l).to_owned()).collect::<Vec<_>>();
+    let title = "Voidgloom Seraph RNG Meter";
+    assert_eq!(slay::needed(title, &all(&["Judgement Core", "Slayer XP: 0/666,666"])), Some(("hql.meter.xp", 666_666.0)));
+    assert_eq!(slay::needed(title, &all(&["Judgement Core", "Progress: 61.8%", "                    412,000/666k"])), Some(("hql.meter.xp", 666_000.0)));
+    assert_eq!(slay::needed("Catacombs RNG Meter", &all(&["Necron's Handle", "Progress: 0%", " 0/1.2M"])), Some(("hql.meter.score", 1_200_000.0)));
+    assert_eq!(slay::needed(title, &all(&["Close"])), None);
+    assert_eq!(slay::sold_as(&all(&["Enchanted Book (Smite VII)"]))[0], "ENCHANTMENT_SMITE_7");
+    assert_eq!(slay::sold_as(&all(&["Enchanted Book", "Ultimate Wise I"]))[0], "ENCHANTMENT_ULTIMATE_WISE_1");
+    assert_eq!(slay::sold_as(&all(&["Enchanted Book", "Soul Eater I"]))[1], "ENCHANTMENT_ULTIMATE_SOUL_EATER_1");
+    assert_eq!(slay::sold_as(&all(&["◆ Snow Rune I"])), ["SNOW_RUNE_1"]);
+    assert!(slay::sold_as(&all(&["Judgement Core"])).is_empty());
+    assert_eq!((slay::ratio(45.25), slay::ratio(416.6)), ("45.2".to_owned(), "417".to_owned()));
+}
+#[test]
+fn a_dungeon_drop_pays_for_its_chest() {
+    let all = |lines: &[&str]| lines.iter().map(|l| (*l).to_owned()).collect::<Vec<_>>();
+    assert_eq!(slay::chest_cost("Catacombs (F7)", &all(&["Necron's Handle"])), Some(100_000_000.0));
+    assert_eq!(slay::chest_cost("(1/2) Catacombs (F7)", &all(&["Enchanted Book (Bank I)"])), Some(0.0));
+    assert_eq!(slay::chest_cost("Catacombs (F7)", &all(&["Enchanted Book", "Soul Eater I"])), Some(1_000_000.0));
+    assert_eq!(slay::chest_cost("Catacombs (F7)", &all(&["Recombobulator 3000"])), Some(6_000_000.0));
+    assert_eq!(slay::chest_cost("Catacombs RNG Meter", &all(&["Necron's Handle"])), None);
+    assert_eq!(slay::chest_cost("Catacombs (F7)", &all(&["Close"])), None);
+}
+#[test]
+fn every_meter_is_known_and_its_best_come_first() {
+    let all = |lines: &[&str]| lines.iter().map(|l| (*l).to_owned()).collect::<Vec<_>>();
+    assert_eq!(slay::needed("Frozen Corpses RNG Meter", &all(&["Frozen Scute", "Frozen Corpse XP: 0/750,000"])), Some(("hql.meter.corpse", 750_000.0)));
+    assert_eq!(slay::needed("(1/3) Experimentation Table RNG", &all(&["Titanic Experience Bottle", "Experimental XP: 0/15,000"])), Some(("hql.meter.experiment", 15_000.0)));
+    assert!(crate::meter::titled("Frozen Corpses RNG Meter") && crate::meter::titled("(1/3) Experimentation Table RNG"));
+    assert!(!crate::meter::titled("Accessory Bag"));
+    assert_eq!(crate::meter::whole("(2/2) Catacombs (F7) RNG Meter"), "Catacombs (F7) RNG Meter");
+    assert_eq!(crate::meter::whole("Slayer RNG Meter"), "Slayer RNG Meter");
+    assert_eq!(crate::meter::shown(&all(&["Enchanted Book (Bank I)"])), "Bank I");
+    assert_eq!(crate::meter::shown(&all(&["Enchanted Book", "Soul Eater I"])), "Soul Eater I");
+    assert_eq!(crate::meter::best([("a", 1.0), ("b", 9.0), ("c", -2.0), ("d", 5.0), ("e", 3.0), ("f", 4.0)].into_iter()), ["b", "d", "f", "e", "a"]);
+}
+#[test]
+fn a_meter_entry_is_priced_once() {
+    let all = |lines: &[&str]| lines.iter().map(|l| (*l).to_owned()).collect::<Vec<_>>();
+    let book = all(&["Giant Killer VII", "Experimental XP: 131,410/500,000"]);
+    assert_eq!(crate::meter::priced("(1/3) Experimentation Table RNG", &book, 7), 1.0);
+    assert_eq!(crate::meter::priced("Accessory Bag", &book, 7), 7.0);
+    assert_eq!(crate::meter::priced("(1/3) Experimentation Table RNG", &all(&["Giant Killer VII"]), 7), 7.0);
+}
+#[test]
+fn the_item_in_hand_is_sized_about_itself_and_swings_slower() {
+    use crate::hand;
+    let (moved, scale) = hand::sized(false, 1, [0.0; 3], [0.0; 3]);
+    let at = |n: usize, p: f32| moved[n] + scale * p;
+    assert!(scale == 0.5 && (at(0, 0.56) - 0.56).abs() < 1e-5 && (at(1, -0.52) + 0.52).abs() < 1e-5 && (at(2, -0.72) + 0.72).abs() < 1e-5);
+    assert_eq!(hand::sized(false, hand::USUAL, [1.0, 2.0, 3.0], [0.0; 3]), ([1.0, 2.0, 3.0], 1.0));
+    assert_eq!(hand::swing_length(6, 6), 6);
+    hand::follow(3);
+    assert_eq!(hand::swing_length(4, 6), 12);
+    hand::follow(0);
+}
+#[test]
+fn a_search_of_the_bag_takes_no_page_s_place() {
+    let kept = ["accessories_1", "accessories_2", "accessories_3", "rift_accessories_1", "vault"];
+    let searched = |place: &str, of| crate::places::searched(place, of, kept.into_iter());
+    assert!(searched("accessories_1", 1) && searched("accessories_1", 2));
+    assert!(!searched("accessories_1", 3) && !searched("accessories_4", 4));
+    assert!(!searched("rift_accessories_1", 1) && !searched("vault", 1) && !searched("wardrobe_1", 1));
+}
+#[test]
+fn the_accessory_bag_has_its_icon() {
+    let found = crate::buttons::search(&super::DATA, "Bag", false);
+    let names: Vec<_> = found.iter().take(3).map(|icon| crate::buttons::name(&super::DATA, *icon)).collect();
+    assert!(names.iter().any(|name| name.starts_with("skull:961a918c")), "{names:?}");
+}
+#[test]
+fn a_bag_s_head_is_read_from_its_item() {
+    // {"textures":{"SKIN":{"url":"http://textures.minecraft.net/texture/abc123"}}}
+    let value = "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjMTIzIn19fQ==";
+    let snbt = format!("{{components:{{\"minecraft:profile\":{{properties:[{{name:\"textures\",value:\"{value}\"}}]}}}}}}");
+    assert_eq!(crate::buttons::skin(&snbt).as_deref(), Some("abc123"));
+    assert_eq!(crate::buttons::skin("{id:\"minecraft:gray_dye\"}"), None);
+    let named = |query| crate::buttons::search(&super::DATA, query, false).first().map(|icon| crate::buttons::name(&super::DATA, *icon));
+    assert_eq!(named("time pocket").as_deref(), Some("WATCH"));
+}
+#[test]
+fn the_menu_s_entries_have_an_icon_too() {
+    let named = |query| crate::buttons::search(&super::DATA, query, false).iter().take(4).map(|icon| crate::buttons::name(&super::DATA, *icon)).collect::<Vec<_>>();
+    assert!(named("pets").contains(&"BONE".to_owned()) && named("level").contains(&"experience_bottle".to_owned()) && named("collection").contains(&"PAINTING".to_owned()));
+}

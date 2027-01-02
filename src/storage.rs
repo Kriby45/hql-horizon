@@ -99,9 +99,79 @@ pub enum Store {
     /// Between this view and the menu as the server made it.
     Plain,
     Bar,
+    /// The header, which moves the window, and the corner that sizes it.
+    Head,
+    Grip,
+    /// The layout: pages closer, the list of pages, the inventory beside them.
+    Dense,
+    Nav,
+    Aside,
     /// The storage's own search box, and what empties it.
     Search,
     Clear,
+}
+
+/// Where the window is and how large, as far as the player chose: the rest follows the screen.
+/// A side of the window something may be put on.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Side {
+    #[default]
+    Off,
+    Left,
+    Right,
+}
+impl Side {
+    const ALL: [Self; 3] = [Self::Off, Self::Left, Self::Right];
+    fn next(self) -> Self {
+        Self::ALL[(self as usize + 1) % 3]
+    }
+}
+#[derive(Default)]
+struct Window {
+    at: Option<[f32; 2]>,
+    dense: bool,
+    nav: Side,
+    side: Side,
+    /// Pages side by side, and the height; 0 for those the screen gives.
+    columns: usize,
+    tall: f32,
+    read: bool,
+    dirty: bool,
+}
+const WINDOW: &str = "storage_window.txt";
+/// The list of the pages: two columns of them.
+const NAV: f32 = 76.0;
+/// The most columns the player may ask for.
+const WIDEST: usize = 6;
+/// The header, one row of a page and the inventory.
+const SHORTEST: f32 = 160.0;
+/// What the pointer holds: the header, this far from the window's corner, or the corner that sizes.
+#[derive(Clone, Copy)]
+enum Grab {
+    Move([f32; 2]),
+    Size,
+}
+impl Window {
+    fn load(&mut self, world: &dyn World) {
+        if std::mem::replace(&mut self.read, true) {
+            return;
+        }
+        let kept = world.load(WINDOW).unwrap_or_default();
+        let n: Vec<f32> = kept.split_whitespace().filter_map(|n| n.parse().ok()).filter(|n: &f32| n.is_finite()).collect();
+        if let Some(&[dense, nav, side]) = n.get(4..7) {
+            let side_of = |n: f32| Side::ALL[(n.max(0.0) as usize).min(2)];
+            (self.dense, self.nav, self.side) = (dense > 0.0, side_of(nav), side_of(side));
+        }
+        if let Some(&[x, y, columns, tall]) = n.get(..4) {
+            self.at = (x >= 0.0 && y >= 0.0).then_some([x, y]);
+            (self.columns, self.tall) = ((columns.max(0.0) as usize).min(WIDEST), tall.max(0.0));
+        }
+    }
+    fn keep(&mut self, world: &dyn World) {
+        let [x, y] = self.at.unwrap_or([-1.0; 2]);
+        world.keep(WINDOW, &format!("{x} {y} {} {} {} {} {}", self.columns, self.tall, u8::from(self.dense), self.nav as u8, self.side as u8));
+        self.dirty = false;
+    }
 }
 
 #[derive(Default)]
@@ -163,6 +233,14 @@ struct Frame {
     total: f32,
     /// The game's own panel, whose titles must not show.
     panel: Rect,
+    /// The line of a page's name, the room between two pages, and what is beside them all.
+    name: f32,
+    gap: f32,
+    extra: f32,
+    /// The inventory is beside the pages.
+    aside: bool,
+    /// Where the list of the pages goes.
+    nav: Option<Rect>,
 }
 
 /// What is searched for.
@@ -177,6 +255,8 @@ pub struct Search<'a> {
 pub struct Storage {
     /// Items have the colour of their rarity behind them.
     pub tints: bool,
+    /// Its background is seen through.
+    pub clear: bool,
     /// Each page tells what it is worth, at the prices that came after as much news as this.
     pub values: bool,
     news: u64,
@@ -192,6 +272,8 @@ pub struct Storage {
     size: usize,
     /// The player asked for the server's own menu.
     plain: bool,
+    /// The setting was seen off since: ticked again, it brings HQL's storage back.
+    unticked: bool,
     frame: Option<Frame>,
     scroll: f32,
     /// The page last scrolled to.
@@ -199,6 +281,8 @@ pub struct Storage {
     looked: u64,
     pressed: Option<(usize, u64)>,
     held: bool,
+    window: Window,
+    grab: Option<Grab>,
     /// What the storage's own box searches: only the pages that hold it show.
     pub query: Field,
     pub focused: bool,
@@ -225,9 +309,22 @@ impl Storage {
     pub fn turn(&mut self) {
         self.plain = !self.plain;
     }
+    /// Whether the player asked for the server's own menu: its setting is then off, and the way
+    /// back still shows over that menu.
+    pub fn asked_plain(&self) -> bool {
+        self.plain
+    }
+    /// What the setting says now.
+    pub fn told(&mut self, on: bool) {
+        if !on {
+            self.unticked = true;
+        } else if std::mem::take(&mut self.unticked) {
+            self.plain = false;
+        }
+    }
     /// Another menu, or none, is open.
     pub fn leave(&mut self) {
-        (self.open, self.frame, self.held) = (None, None, false);
+        (self.open, self.frame, self.held, self.grab) = (None, None, false, None);
     }
     /// The screen was closed; another opens `now`.
     pub fn closed(&mut self, now: u64) {
@@ -389,19 +486,66 @@ impl Storage {
             self.frame = None;
             return;
         }
+        self.window.load(world);
+        if self.window.dirty && self.grab.is_none() {
+            self.window.keep(world);
+        }
         let [w, h] = size;
         let around = 2.0 * PAD + BAR + 4.0;
         let room = if beside { w - LIST - 4.0 } else { w - 4.0 };
-        let columns = (((room - around + GAP) / (WIDE + GAP)).floor().max(1.0) as usize).min(COLUMNS);
-        let wide = columns as f32 * (WIDE + GAP) - GAP + around;
-        let left = ((w - wide) / 2.0).floor().min(room - wide).max(2.0).min(panel[0]);
-        let wide = wide.max(panel[0] + panel[2] - left);
-        let tall = (h - 24.0).min(TALLEST);
-        let top = ((h - 20.0 - tall) / 2.0).floor().max(2.0).min(panel[1]);
-        let tall = tall.max(panel[1] + panel[3] - top);
+        let dense = self.window.dense;
+        let (gap, name_h, under) = if dense { (2.0, 10.0, 2.0) } else { (GAP, NAME, 6.0) };
+        let (mut nav, mut aside) = (self.window.nav, self.window.side);
+        let wanted = |side: Side, wide: f32| if side == Side::Off { 0.0 } else { wide };
+        // What this screen can't hold is left out.
+        if w - 4.0 < around + WIDE + wanted(nav, NAV + 4.0) + wanted(aside, WIDE + 8.0) {
+            (nav, aside) = (Side::Off, Side::Off);
+        }
+        let (nav_w, aside_w) = (wanted(nav, NAV + 4.0), wanted(aside, WIDE + 8.0));
+        let extra = nav_w + aside_w;
+        let fit = |room: f32| ((room - around - extra + gap) / (WIDE + gap)).floor().max(1.0) as usize;
+        let wide_of = |columns: usize| columns as f32 * (WIDE + gap) - gap + around + extra;
+        let mut columns = fit(room).min(if dense { COLUMNS + 1 } else { COLUMNS });
+        let mut wide = wide_of(columns);
+        let mut left = ((w - wide) / 2.0).floor().min(room - wide).max(2.0);
+        if extra == 0.0 && !dense {
+            left = left.min(panel[0]);
+            wide = wide.max(panel[0] + panel[2] - left);
+        }
+        let mut tall = (h - 24.0).min(TALLEST);
+        let mut top = ((h - 20.0 - tall) / 2.0).floor().max(2.0).min(panel[1]);
+        tall = tall.max(panel[1] + panel[3] - top);
+        // What the player chose goes before what the screen gives: the game's own panel is not
+        // drawn, so the window may be anywhere.
+        if self.window.at.is_some() || self.window.columns > 0 || self.window.tall > 0.0 {
+            if self.window.columns > 0 {
+                columns = self.window.columns.min(fit(w - 4.0));
+            }
+            wide = wide_of(columns);
+            if self.window.tall > 0.0 {
+                tall = self.window.tall;
+            }
+            tall = tall.clamp(SHORTEST.min(h - 4.0), h - 4.0);
+            let [x, y] = self.window.at.unwrap_or([((w - wide) / 2.0).floor(), ((h - tall) / 2.0).floor()]);
+            left = x.clamp(0.0, (w - wide).max(0.0)).floor();
+            top = y.clamp(0.0, (h - tall).max(0.0)).floor();
+        }
+        let pages_w = columns as f32 * (WIDE + gap) - gap;
+        let view_x = left + PAD + if nav == Side::Left { nav_w } else { 0.0 } + if aside == Side::Left { aside_w } else { 0.0 };
+        let view_w = wide - 2.0 * PAD - extra;
         let foot = top + tall - PAD - 4.0 * CELL - 4.0;
-        let view = [left + PAD, top + HEADER, wide - 2.0 * PAD, foot - FOOTER - top - HEADER];
-
+        // The inventory goes under the pages, or beside them and leaves them all the height.
+        let (view, inventory) = match aside {
+            Side::Off => ([view_x, top + HEADER, view_w, foot - FOOTER - top - HEADER], view_x + ((pages_w - WIDE) / 2.0).floor()),
+            Side::Left => ([view_x, top + HEADER, view_w, tall - HEADER - PAD], view_x - aside_w),
+            Side::Right => ([view_x, top + HEADER, view_w, tall - HEADER - PAD], view_x + view_w + 8.0),
+        };
+        let bar = match nav {
+            Side::Off => None,
+            Side::Left => Some(left + PAD),
+            Side::Right => Some(left + wide - PAD - NAV),
+        }
+        .map(|x| [x, top + HEADER, NAV, tall - HEADER - PAD]);
         let filter = search.only && !search.asked.is_empty();
         let open = self.open;
         let own = asked(&self.query.text);
@@ -423,22 +567,22 @@ impl Storage {
         }
         let (mut pages, mut y) = (Vec::new(), 2.0);
         for row in show.chunks(columns) {
-            pages.extend(row.iter().enumerate().map(|(i, &(n, _))| (n, [1.0 + i as f32 * (WIDE + GAP), y])));
-            y += row.iter().map(|r| r.1).max().unwrap_or(0) as f32 * CELL + NAME + 6.0;
+            pages.extend(row.iter().enumerate().map(|(i, &(n, _))| (n, [1.0 + i as f32 * (WIDE + gap), y])));
+            y += row.iter().map(|r| r.1).max().unwrap_or(0) as f32 * CELL + name_h + under;
         }
-        let own = [view[0] + ((columns as f32 * (WIDE + GAP) - GAP - WIDE) / 2.0).floor(), foot];
+        let own = [inventory, foot];
         // A page opened by a command may be out of sight.
         if let Some(Shown::Page(n)) = open
             && self.followed != Some(n)
         {
             self.followed = Some(n);
             if let Some((_, [_, at])) = pages.iter().find(|p| p.0 == n) {
-                let end = at + NAME + self.pages[&n].rows() as f32 * CELL + 4.0;
+                let end = at + name_h + self.pages[&n].rows() as f32 * CELL + 4.0;
                 self.scroll = self.scroll.max(end - view[3]).min(at - 2.0);
             }
         }
         self.scroll = self.scroll.clamp(0.0, (y - view[3]).max(0.0)).round();
-        self.frame = Some(Frame { rect: [left, top, wide, tall], view, own, pages, total: y, panel });
+        self.frame = Some(Frame { rect: [left, top, wide, tall], view, own, pages, total: y, panel, name: name_h, gap, extra, aside: aside != Side::Off, nav: bar });
     }
     fn place(&self, frame: &Frame, [x, y]: [f32; 2]) -> [f32; 2] {
         [frame.view[0] + x, frame.view[1] + y - self.scroll]
@@ -453,8 +597,10 @@ impl Storage {
         {
             let [x, y] = self.place(frame, at);
             for i in 0..self.size.saturating_sub(9) {
-                let at = [x + (i % 9) as f32 * CELL, y + NAME + (i / 9) as f32 * CELL];
-                if overlaps([at[0], at[1], CELL, CELL], frame.view) {
+                let at = [x + (i % 9) as f32 * CELL, y + frame.name + (i / 9) as f32 * CELL];
+                let [_, top, _, tall] = frame.view;
+                let seen = if self.clear || frame.aside { at[1] >= top && at[1] + CELL <= top + tall } else { overlaps([at[0], at[1], CELL, CELL], frame.view) };
+                if seen {
                     slots[9 + i] = Some([at[0] + 1.0, at[1] + 1.0]);
                 }
             }
@@ -490,13 +636,17 @@ impl Storage {
 
     /// The window and all that isn't the game's own, before the game draws its slots.
     pub fn draw(&mut self, p: &mut Painter<'_, Action>, world: &dyn World) {
-        if let Some(rect) = self.rect() {
+        let Some(rect) = self.rect() else { return };
+        if self.clear {
+            let mut thin = crate::faded::Faded { inner: &mut *p.draw };
+            self.draw_part(&mut Painter { draw: &mut thin, mouse: p.mouse, zones: &mut *p.zones, plain: p.plain }, world, rect);
+        } else {
             self.draw_part(p, world, rect);
         }
     }
     /// The parts the game drew over: its titles, and rows that stick out of the view.
     pub fn patches(&self, whole: bool) -> Vec<Rect> {
-        let Some(frame) = &self.frame else { return Vec::new() };
+        let Some(frame) = self.frame.as_ref().filter(|f| !self.clear && !f.aside) else { return Vec::new() };
         let [x, y, w, _] = frame.rect;
         if whole {
             return vec![frame.rect];
@@ -543,6 +693,7 @@ impl Storage {
         let [x, y, w, _] = frame.rect;
         p.framed(frame.rect, p.either(paint::EDGE, paint::LINE), p.either(paint::FLOOR, paint::PANEL));
         p.zone(frame.rect, Action::Store(Store::Area));
+        p.zone([x, y, w, HEADER], Action::Store(Store::Head));
         if overlaps(part, frame.view) {
             let clipped = p.draw.push_clip(frame.view).is_ok();
             self.draw_pages(p, world, &frame, part);
@@ -552,7 +703,7 @@ impl Storage {
         }
         let most = frame.total - frame.view[3];
         if most > 0.0 {
-            let track = [x + w - PAD - BAR, frame.view[1], BAR, frame.view[3]];
+            let track = [frame.view[0] + frame.view[2] - BAR, frame.view[1], BAR, frame.view[3]];
             let tall = (track[3] * track[3] / frame.total).round().max(12.0);
             p.fill(track, p.either(0x40FF_FFFF, paint::HOLE));
             let at = ((track[3] - tall) * self.scroll / most).round();
@@ -573,12 +724,47 @@ impl Storage {
         }
         self.draw_box(p, world, [left, y + 3.0, (button - 6.0 - left).min(BOX[0]), 14.0]);
         let [left, top] = frame.own;
-        p.fill([x + PAD, top - FOOTER + 2.0, w - 2.0 * PAD, 1.0], p.either(paint::EDGE, paint::HOLE));
+        if !frame.aside {
+            p.fill([x + PAD, top - FOOTER + 2.0, w - 2.0 * PAD, 1.0], p.either(paint::EDGE, paint::HOLE));
+        }
+        // The layout's buttons: over the inventory when it is beside, right of its name else.
+        let layout = [
+            ("hql.storage.dense", self.window.dense, Store::Dense),
+            ("hql.storage.nav", self.window.nav != Side::Off, Store::Nav),
+            ("hql.storage.aside", self.window.side != Side::Off, Store::Aside),
+        ]
+        .map(|(key, lit, what)| (world.say(key), lit, what));
+        let wides = layout.each_ref().map(|b| p.width(&b.0).ceil() + 6.0);
+        let mut at = if frame.aside { left } else { x + w - PAD - wides.iter().sum::<f32>() - 4.0 };
+        let line = if frame.aside { top - 26.0 } else { top - 13.0 };
+        for ((label, lit, what), wide) in layout.into_iter().zip(wides) {
+            p.button([at, line, wide, 11.0], &label, lit, Action::Store(what));
+            at += wide + 2.0;
+        }
+        // Every page that shows, two by two: a click opens it.
+        if let Some([nx, ny, nw, nh]) = frame.nav {
+            let half = (nw / 2.0).floor();
+            for (i, &(n, _)) in frame.pages.iter().enumerate() {
+                let rect = [nx + (i % 2) as f32 * half, ny + (i / 2) as f32 * 11.0, half - 2.0, 10.0];
+                if rect[1] + rect[3] > ny + nh {
+                    break;
+                }
+                let label = if n < 9 { format!("EC {}", n + 1) } else { format!("BP {}", n - 8) };
+                p.button(rect, &label, self.open == Some(Shown::Page(n)), Action::Store(Store::Page(n)));
+            }
+        }
         p.text(&world.say("hql.storage.inventory"), left, top - 11.0, p.either(paint::SOFT, paint::INK));
         for (top, rows) in [(top, 3), (top + 3.0 * CELL + 4.0, 1)] {
             wells(p, [left, top], rows * 9, part);
             p.zone([left, top, WIDE, rows as f32 * CELL], Action::Store(Store::Through));
         }
+        let [_, top, _, tall] = frame.rect;
+        let corner = [x + w - 9.0, top + tall - 9.0];
+        for n in 0..3 {
+            let step = n as f32 * 2.0;
+            p.fill([corner[0] + 6.0 - step, corner[1] + 2.0 + step, 1.0 + step, 1.0], p.either(paint::SOFT, paint::INK));
+        }
+        p.zone([corner[0], corner[1], 9.0, 9.0], Action::Store(Store::Grip));
     }
 
     fn draw_box(&self, p: &mut Painter<'_, Action>, world: &dyn World, rect: Rect) {
@@ -613,12 +799,12 @@ impl Storage {
             let [x, y] = self.place(frame, at);
             let Some(page) = self.pages.get_mut(&n) else { continue };
             let tall = page.rows() as f32 * CELL;
-            let block = [x, y, WIDE, NAME + tall];
-            if !overlaps(block, view) || !overlaps([x - 1.0, y - 1.0, WIDE + 2.0, NAME + tall + 2.0], part) {
+            let block = [x, y, WIDE, frame.name + tall];
+            if !overlaps(block, view) || !overlaps([x - 1.0, y - 1.0, WIDE + 2.0, frame.name + tall + 2.0], part) {
                 continue;
             }
             let open = self.open == Some(Shown::Page(n));
-            let slots = [x, y + NAME, WIDE, tall];
+            let slots = [x, y + frame.name, WIDE, tall];
             // Only what shows can be clicked.
             let top = slots[1].max(view[1]);
             let seen = [x, top, WIDE, ((slots[1] + tall).min(view[1] + view[3]) - top).max(0.0)];
@@ -689,7 +875,7 @@ impl Storage {
         for &(n, at) in &frame.pages {
             let [x, y] = self.place(&frame, at);
             let Some(page) = self.pages.get_mut(&n) else { continue };
-            let slots = [x, y + NAME, WIDE, page.rows() as f32 * CELL];
+            let slots = [x, y + frame.name, WIDE, page.rows() as f32 * CELL];
             if !overlaps(slots, frame.view) {
                 continue;
             }
@@ -716,8 +902,8 @@ impl Storage {
         let frame = self.frame.as_ref().filter(|f| self.on() && inside(f.view, mouse))?;
         frame.pages.iter().filter(|p| self.open != Some(Shown::Page(p.0))).find_map(|&(n, at)| {
             let [x, y] = self.place(frame, at);
-            let page = self.pages.get(&n).filter(|_| inside([x, y + NAME, WIDE, 6.0 * CELL], mouse))?;
-            let i = ((mouse[1] - y - NAME) / CELL) as usize * 9 + ((mouse[0] - x) / CELL) as usize;
+            let page = self.pages.get(&n).filter(|_| inside([x, y + frame.name, WIDE, 6.0 * CELL], mouse))?;
+            let i = ((mouse[1] - y - frame.name) / CELL) as usize * 9 + ((mouse[0] - x) / CELL) as usize;
             Some((n * 54 + i, page.cells.get(i)?.stack.as_ref()?.as_ref()?))
         })
     }
@@ -736,7 +922,27 @@ impl Storage {
             }
             Store::Through => return false,
             Store::Area => {}
-            Store::Plain => self.turn(),
+            // The other button puts the window back where the screen wants it.
+            Store::Head | Store::Grip if right => {
+                (self.window.at, self.window.columns, self.window.tall, self.window.dirty) = (None, 0, 0.0, true);
+            }
+            Store::Head => {
+                self.grab = self.frame.as_ref().map(|f| Grab::Move([mouse[0] - f.rect[0], mouse[1] - f.rect[1]]));
+            }
+            Store::Grip => self.grab = Some(Grab::Size),
+            Store::Dense | Store::Nav | Store::Aside => {
+                match what {
+                    Store::Dense => self.window.dense = !self.window.dense,
+                    Store::Nav => self.window.nav = self.window.nav.next(),
+                    _ => self.window.side = self.window.side.next(),
+                }
+                (self.window.dirty, self.followed, self.scroll) = (true, None, 0.0);
+            }
+            // The setting follows the button, one way and back.
+            Store::Plain => {
+                self.turn();
+                world.set("storage", if self.plain { "false" } else { "true" });
+            }
             Store::Bar => {
                 self.held = true;
                 self.drag(mouse);
@@ -753,6 +959,22 @@ impl Storage {
     }
     /// The pointer moves with the button down: true when it holds the bar.
     pub fn drag(&mut self, mouse: [f32; 2]) -> bool {
+        if let (Some(grab), Some(frame)) = (self.grab, self.frame.as_ref()) {
+            let [left, top, ..] = frame.rect;
+            match grab {
+                Grab::Move(off) => self.window.at = Some([(mouse[0] - off[0]).max(0.0), (mouse[1] - off[1]).max(0.0)]),
+                Grab::Size => {
+                    let around = 2.0 * PAD + BAR + 4.0;
+                    let columns = ((mouse[0] - left - around - frame.extra + frame.gap) / (WIDE + frame.gap)).round();
+                    self.window.columns = (columns.max(1.0) as usize).min(WIDEST);
+                    self.window.tall = (mouse[1] - top).max(SHORTEST).round();
+                    // Its corner stays where it is while it is sized.
+                    self.window.at = Some([left, top]);
+                }
+            }
+            self.window.dirty = true;
+            return true;
+        }
         let Some(frame) = self.frame.as_ref().filter(|_| self.held) else { return false };
         let (top, tall) = (frame.view[1], frame.view[3]);
         let knob = (tall * tall / frame.total).round().max(12.0);
@@ -761,7 +983,7 @@ impl Storage {
         true
     }
     pub fn release(&mut self) {
-        self.held = false;
+        (self.held, self.grab) = (false, None);
     }
     /// The wheel: true when the pointer is on the window.
     pub fn wheel(&mut self, mouse: [f32; 2], up: f32) -> bool {

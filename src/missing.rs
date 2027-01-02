@@ -193,7 +193,7 @@ pub struct Missing {
 }
 
 /// How many pages a title tells: 3 for "(1/3) Accessory Bag".
-fn pages(title: &str) -> u32 {
+pub(crate) fn pages(title: &str) -> u32 {
     let after = title.split_once('(').and_then(|t| t.1.split_once(')')?.0.split_once('/'));
     after.and_then(|(_, of)| of.trim().parse().ok()).unwrap_or(1)
 }

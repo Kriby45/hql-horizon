@@ -7,6 +7,7 @@ use crate::data::plain;
 use crate::haul::{self, Hauls};
 use crate::json::Json;
 use crate::paint::{self, Painter, Rect, inside};
+use crate::scaled::Scaled;
 use crate::ui::{Action, World};
 use mod_api::{DrawContext, ItemStack};
 use std::borrow::Cow;
@@ -214,114 +215,114 @@ const KINDS: [(Kind, &str, [u8; 2], [f32; 2]); COUNT] = [
 /// The same for those of the forests.
 const WOODEN: [&[&str]; crate::woods::TEXTS] = [
     &["§6Fig Tree §e62%", "§a||||||||||||§8||||||||"],
-    &["§2§l∮ Sweep §a442,76", "§6Fig Tree §7(3.5) : §a9.02 Logs", "§cAxe throw -50%"],
-    &["§6§lArbres", "§eTree Gifts§7: §b24 §7(96/h)", "§eProfit§7: §62,4M Coins §7(§69,6M/h§7)"],
+    &["§2§l∮ Sweep §a442.76", "§6Fig Tree §7(3.5) : §a9.02 Logs", "§cAxe throw -50%"],
+    &["§6§lTrees", "§eTree Gifts§7: §b24 §7(96/h)", "§eProfit§7: §62.4M Coins §7(§69.6M/h§7)"],
     &["§2Lottery§7: §a+10∮ Sweep", "§2Beekeeper§7: §a2x Honeycomb"],
     &["§6Honeyhives§7: §e42:10", "§6Honeycomb 1 §8(Galatea)§7: §e18:05"],
-    &["§6§lChasse", "§7x4 §fBirries Shard", "§eProfit§7: §61,1M Coins"],
+    &["§6§lHunt", "§7x4 §fBirries Shard", "§eProfit§7: §61.1M Coins"],
     &["§fBirries§7: §e12§7/§a48"],
-    &["§6§lFusion", "§7x6 §fBolt Shard", "§eValeur§7: §6820k Coins"],
+    &["§6§lFusion", "§7x6 §fBolt Shard", "§eValue§7: §6820k Coins"],
     &["§a§lCritter Safari §7(9/37)", "§6Cavern§7: §f2§7/9", "§2Forest§7: §f4§7/9", "§5Haunted§7: §f3§7/10", "§9Icy§7: §f0§7/9"],
 ];
 /// What the mines' blocks look like in the editor.
 const SAMPLES: [&[&str]; crate::digs::TEXTS] = [
-    &["§d§lCristaux §7(2/5)", "§aJade§7: §aPlacé", "§6Amber§7: §cManquant", "§5Amethyst§7: §eTrouvé", "§bSapphire§7: §cManquant", "§eTopaz§7: §cManquant"],
-    &["§6§lPowder", "§eCoffres§7: §b124 §7(310/h)", "§dGemstone Powder§7: §f182k §7(455k/h)", "§eProfit§7: §61,8M Coins"],
-    &["§6§lCrystal Nucleus", "§eRuns§7: §b4 §7(3/h)", "§eProfit§7: §612,4M Coins"],
-    &["§9§lCommissions", "§fMithril Miner§7: §e72%", "§a§l✔ §aGoblin Slayer §lFINI"],
+    &["§d§lCrystals §7(2/5)", "§aJade§7: §aPlaced", "§6Amber§7: §cMissing", "§5Amethyst§7: §eFound", "§bSapphire§7: §cMissing", "§eTopaz§7: §cMissing"],
+    &["§6§lPowder", "§eChests§7: §b124 §7(310/h)", "§dGemstone Powder§7: §f182k §7(455k/h)", "§eProfit§7: §61.8M Coins"],
+    &["§6§lCrystal Nucleus", "§eRuns§7: §b4 §7(3/h)", "§eProfit§7: §612.4M Coins"],
+    &["§9§lCommissions", "§fMithril Miner§7: §e72%", "§a§l✔ §aGoblin Slayer §lDONE"],
     &["§b§lMineshaft", "§ePity§7: §b124/2,000"],
-    &["§6§lFossiles", "§7x3 §fHelix Fossil", "§eProfit§7: §61,2M Coins"],
-    &["§6§lCorpses", "§eOuverts§7: §b6", "§eProfit§7: §63,4M Coins"],
-    &["§b❄ Froid§7: §b24§7/100"],
+    &["§6§lFossils", "§7x3 §fHelix Fossil", "§eProfit§7: §61.2M Coins"],
+    &["§6§lCorpses", "§eOpened§7: §b6", "§eProfit§7: §63.4M Coins"],
+    &["§b❄ Cold§7: §b24§7/100"],
     &["§6Sky Mall§7: §a+100 Mining Speed"],
-    &["§6§lGemstones", "§eProfit§7: §65,2M Coins §7(§68,1M/h§7)"],
-    &["§9§lFlowstate §7(8,2s)", "§7Streak: §b112 §7| §6+336 Mining Speed"],
+    &["§6§lGemstones", "§eProfit§7: §65.2M Coins §7(§68.1M/h§7)"],
+    &["§9§lFlowstate §7(8.2s)", "§7Streak: §b112 §7| §6+336 Mining Speed"],
     &["§2Drill Fuel§7: §a2,998§7/§a3k"],
     &["§d§lFallen Star Cult§7: §f01:12:40"],
-    &["§6§lDark Monolith", "§eTrouvés§7: §b7"],
-    &["§6§lKing Talisman §7(3/7)", "§eMaintenant§7: §c✖ §fErren"],
+    &["§6§lDark Monolith", "§eFound§7: §b7"],
+    &["§6§lKing Talisman §7(3/7)", "§eNow§7: §c✖ §fErren"],
 ];
 /// The same for the slayers.
 const SLAIN: [&[&str]; crate::slayers::TEXTS] = [
-    &["§6§lVoidgloom Seraph IV", "§e62% §7- §b14 §7mobs", "§eNiveau 7§7: §b184,500 XP §7(§b369 §7boss)", "§eMoyenne§7: §f2m 41s"],
-    &["§c§lVoidgloom Seraph", "§a||||||||||||||||§8|||||||| §f138M§7/210M❤ §a66%", "§c-1,8M/s", "§ePhase§7: §f3/6"],
-    &["§6§lProfit Voidgloom", "§eBoss§7: §b23 §7(21/h)", "§71,840x §fNull Sphere§7: §6644k", "§eProfit§7: §63,2M Coins §7(2,9M/h)"],
-    &["§d§lRNG Meter§7: §f412k", "§fJudgement Core", "§e61,8% §7- §b509 §7boss"],
+    &["§6§lVoidgloom Seraph IV", "§e62% §7- §b14 §7mobs", "§eLevel 7§7: §b184,500 XP §7(§b369 §7boss)", "§eAverage§7: §f2m 41s"],
+    &["§c§lVoidgloom Seraph", "§a||||||||||||||||§8|||||||| §f138M§7/210M❤ §a66%", "§c-1.8M/s", "§ePhase§7: §f3/6"],
+    &["§6§lProfit Voidgloom", "§eBoss§7: §b23 §7(21/h)", "§71,840x §fNull Sphere§7: §6644k", "§eProfit§7: §63.2M Coins §7(2.9M/h)"],
+    &["§d§lRNG Meter§7: §f412k", "§fJudgement Core", "§e61.8% §7- §b509 §7boss"],
     &["§fFinal Destination Helmet§7: §a18,240§7/§a25,000 §8(73%)"],
-    &["§72 §fHeartfire Dagger §7- §8ASHEN §e§l➜ Clic droit", "§73 §fHeartmaw Dagger §7- §bCRYSTAL"],
+    &["§72 §fHeartfire Dagger §7- §8ASHEN §e§l➜ Right click", "§73 §fHeartmaw Dagger §7- §bCRYSTAL"],
 ];
 /// The same for the farming.
 const FARMED: [&[&str]; crate::garden::TEXTS] = [
-    &["§6§lWheat", "§eCultures/min§7: §b42k §8(19,8 blocs/s)", "§eProfit§7: §67,4M Coins§7/h", "§eMilestone 24§7: §b45,3% §7- §b1h 12m"],
+    &["§6§lWheat", "§eCrops/min§7: §b42k §8(19.8 blocks/s)", "§eProfit§7: §67.4M Coins§7/h", "§eMilestone 24§7: §b45.3% §7- §b1h 12m"],
     &["§eGarden§7: §fWheat §b1h 12m§7, §fCactus §b2h 03m", "§eSkyBlock§7: §fWheat §b1h 12m§7, §fPotato §b1h 40m"],
-    &["§eFortune§7: §61 482☘", "§eHoe 24§7: §b120k§7/400k §8(30%)", "§eVitesse§7: §a93 §7/ 93", "§eYaw§7: §f90,0 §ePitch§7: §f3,0"],
-    &["§eFin de rangée§7: §b12m §7(§b3s§7)"],
+    &["§eFortune§7: §61,482☘", "§eHoe 24§7: §b120k§7/400k §8(30%)", "§eSpeed§7: §a93 §7/ 93", "§eYaw§7: §f90.0 §ePitch§7: §f3.0"],
+    &["§eEnd of row§7: §b12m §7(§b3s§7)"],
     &["§6§lRare Crops", "§74x §fCropie§7: §6120k"],
     &["§c§lCrop Fever §e42s", "§748x §fEnchanted Wheat§7: §638k"],
-    &["§2Garden 12§7: §b45,2%", "§6Farming Weight§7: §e1 842,3 §8(#12 480)", "§aAtmospheric Filter§7: §f+25 Farming Fortune"],
-    &["§c§lPests §7(3)", "§eParcelles§7: §c4§7, §c12", "§eCooldown§7: §b1m 58s", "§eSpray 4§7: §fCompost §b12m"],
-    &["§6§lPests", "§eTués§7: §b48", "§eProfit§7: §61,9M Coins"],
-    &["§b§lVisiteurs §7(3/5)", "§eProchain§7: §b4m 12s"],
-    &["§b§lCourses", "§fEnchanted Carrot §7x64 §8(§a120§8) §648k", "§eTotal §6212k Coins"],
+    &["§2Garden 12§7: §b45.2%", "§6Farming Weight§7: §e1,842.3 §8(#12,480)", "§aAtmospheric Filter§7: §f+25 Farming Fortune"],
+    &["§c§lPests §7(3)", "§ePlots§7: §c4§7, §c12", "§eCooldown§7: §b1m 58s", "§eSpray 4§7: §fCompost §b12m"],
+    &["§6§lPests", "§eKilled§7: §b48", "§eProfit§7: §61.9M Coins"],
+    &["§b§lVisitors §7(3/5)", "§eNext§7: §b4m 12s"],
+    &["§b§lShopping", "§fEnchanted Carrot §7x64 §8(§a120§8) §648k", "§eTotal §6212k Coins"],
     &["§e§lJacob's Contest§7: §b12m", "§fWheat§7, §6☘ Cactus§7, §fMelon Slice"],
-    &["§a§lGreenhouse", "§eProchaine pousse§7: §b1h 40m"],
-    &["§b§lVisiteurs servis", "§eAcceptés§7: §a214", "§eBrass§7: §c4,280"],
-    &["§2§lComposter", "§eVide dans§7: §b9h 12m", "§eProfit§7: §6310k Coins§7/h"],
+    &["§a§lGreenhouse", "§eNext growth§7: §b1h 40m"],
+    &["§b§lVisitors served", "§eAccepted§7: §a214", "§eBrass§7: §c4,280"],
+    &["§2§lComposter", "§eEmpty in§7: §b9h 12m", "§eProfit§7: §6310k Coins§7/h"],
 ];
 /// The same for the fishing and the events.
 const FISHED: [&[&str]; crate::waters::TEXTS] = [
-    &["§eFlotteur§7: §b12,4s"],
-    &["§b§lSea Creatures§7: §f7§7/60", "§eÀ toi§7: §b4 §7- §ePlus vieille§7: §b1m 20s", "§6Yeti"],
-    &["§b§lSea Creatures", "§ePêchées§7: §b142 §7(96/h)", "§eDouble Hook§7: §b12 §7(9%)", "§71x §6Yeti §8(0,7%)", "§764x §fSquid §8(45,1%)"],
-    &["§b§lPêche", "§eProfit§7: §64,2M Coins §7(§62,1M/h§7)"],
+    &["§eBobber§7: §b12.4s"],
+    &["§b§lSea Creatures§7: §f7§7/60", "§eYours§7: §b4 §7- §eOldest§7: §b1m 20s", "§6Yeti"],
+    &["§b§lSea Creatures", "§eCaught§7: §b142 §7(96/h)", "§eDouble Hook§7: §b12 §7(9%)", "§71x §6Yeti §8(0.7%)", "§764x §fSquid §8(45.1%)"],
+    &["§b§lFishing", "§eProfit§7: §64.2M Coins §7(§62.1M/h§7)"],
     &["§6§lTrophy Fish", "§818 §7- §715 §7- §69 §7- §b2 §7/ 18", "§fGusher§7: §8112 §734 §66 §c✖"],
-    &["§6§lGolden Fish", "§eChance§7: §a42%", "§eRelancer avant§7: §f2m 10s"],
+    &["§6§lGolden Fish", "§eChance§7: §a42%", "§eRecast before§7: §f2m 10s"],
     &["§5§lTotem of Corruption§7: §e1m 24s"],
-    &["§3§lFishing Festival§7: §b48 requins", "§aNurse 21 §7- §9Blue 15 §7- §5Tiger 9 §7- §6Great White 3"],
-    &["§6§lFishing Festival", "§eRequins§7: §b48 §7(62/h)", "§73x §fGreat White Shark Tooth§7: §62,1M", "§eProfit§7: §64,8M Coins §7(§66,2M/h§7)"],
+    &["§3§lFishing Festival§7: §b48 sharks", "§aNurse 21 §7- §9Blue 15 §7- §5Tiger 9 §7- §6Great White 3"],
+    &["§6§lFishing Festival", "§eSharks§7: §b48 §7(62/h)", "§73x §fGreat White Shark Tooth§7: §62.1M", "§eProfit§7: §64.8M Coins §7(§66.2M/h§7)"],
 ];
 const FEASTED: [&[&str]; crate::feasts::TEXTS] = [
-    &["§d§lExpériences", "§eSuperpairs§7: §b12", "§eEnchanting XP§7: §b4,2M", "§eProfit§7: §68,4M Coins", "§eSans ULTRA-RARE§7: §b9 Superpairs"],
-    &["§6Mining Fiesta §7finit dans: §b1h 12m"],
+    &["§d§lExperiments", "§eSuperpairs§7: §b12", "§eEnchanting XP§7: §b4.2M", "§eProfit§7: §68.4M Coins", "§eSince ULTRA-RARE§7: §b9 Superpairs"],
+    &["§6Mining Fiesta §7ends in: §b1h 12m"],
     &["§6§lMining Fiesta§7: §b1h 12m", "§74x §fRefined Mineral§7: §6240k", "§71x §fGlossy Gemstone§7: §6110k"],
-    &["§b§lFrozen Treasures", "§eTrouvés§7: §b38", "§72x §fRed Gift§7: §694k"],
-    &["§eJoueurs différents§7: §b214§7/600"],
+    &["§b§lFrozen Treasures", "§eFound§7: §b38", "§72x §fRed Gift§7: §694k"],
+    &["§eDifferent players§7: §b214§7/600"],
     &["§6Refined Bottle of Jyrre§7: §b42m"],
-    &["§6§lDe saison§7: §b18h", "§aWheat§7, §aCarrot§7, §aMelon Slice§7, §aCactus"],
+    &["§6§lIn season§7: §b18h", "§aWheat§7, §aCarrot§7, §aMelon Slice§7, §aCactus"],
     &["§6§lBingo §7(12/20)", " §c✖ §fInk Sac Collector"],
-    &["§6§lFruit Digging§7: §b6§7/15", "§eCreuser§7: §aMango §7(43%) §cBombe 4%", "§ePelle§7: §bAnchor", "§fDragonfruit §7x1, §fDurian §7x2"],
-    &["§6§lObjectifs du Carnival§7: §b13§7/15", "§3Catch a Fish", " §7- §fCatch 30 Fish"],
-    &["§cFerme dans§7: §b6h 12m"],
+    &["§6§lFruit Digging§7: §b6§7/15", "§eDig§7: §aMango §7(43%) §cBomb 4%", "§eShovel§7: §bAnchor", "§fDragonfruit §7x1, §fDurian §7x2"],
+    &["§6§lCarnival goals§7: §b13§7/15", "§3Catch a Fish", " §7- §fCatch 30 Fish"],
+    &["§cCloses in§7: §b6h 12m"],
     &["§a§lJerrypocalypse§7: §b4m 12s", "§aGreen 3 §7- §9Blue 2 §7- §5Purple 1 §7- §6Golden 0"],
     &["§eCity Project§7: §b7h 20m"],
-    &["§eStonks Auction§7: §b4h 32m", "§eTa mise§7: §62,500,500 Coins"],
-    &["§d§lHoppity's Hunt§7: §b18h 40m", "§6Breakfast §aà trouver §7- §6Brunch §812m", "§9Lunch §85m §7- §9Déjeuner §aà trouver"],
-    &["§b§lYear of the Seal§7: §b214 Fishy Treats", "§eRecord de rebonds§7: §b32"],
+    &["§eStonks Auction§7: §b4h 32m", "§eYour bid§7: §62,500,500 Coins"],
+    &["§d§lHoppity's Hunt§7: §b18h 40m", "§6Breakfast §ato find §7- §6Brunch §812m", "§9Lunch §85m §7- §9Déjeuner §ato find"],
+    &["§b§lYear of the Seal§7: §b214 Fishy Treats", "§eBest bounces§7: §b32"],
 ];
 /// The same for the zones.
 const ZONED: [&[&str]; crate::zones::TEXTS] = [
-    &["§5§lTemps restant§7: §a24m 12s", "§eMotes§7: §d48,210", "§eCette session§7: §d+12,400 §7(31k/h)"],
-    &["§d§lDance Room", "§a§l➜ Accroupi", "§7   Debout"],
+    &["§5§lTime left§7: §a24m 12s", "§eMotes§7: §d48,210", "§eThis session§7: §d+12,400 §7(31k/h)"],
+    &["§d§lDance Room", "§a§l➜ Sneaking", "§7   Standing"],
     &["§6§lVermin Bin", "§7Silverfish§7: §f12", "§cSpiders§7: §f8", "§eFlies§7: §f21"],
-    &["§c§lQuêtes §7(2/5)", "§a✔ Bladesoul", "§c✖ §fGusher §7x3"],
-    &["§c§lMinibosses", "§fBladesoul§7: §b1m 12s", "§fAshfang§7: §aprêt"],
-    &["§6§lDojo", "§eForce§7: §a842 §7(S)", "§eProchaine ceinture§7: §b1,240"],
-    &["§c§lKuudra T3", "§eProfit§7: §61,8M Coins", "§eSupplies§7: §b4§7/6"],
-    &["§5§lDragon", "§eEyes§7: §b6§7/8 §7(toi: §d3§7)", "§eTon poids§7: §b410"],
-    &["§5§lZealots", "§eDepuis un Eye§7: §b184", "§eEndstone Protector§7: §b2m 10s"],
-    &["§5§lEnder Nodes", "§eMinés§7: §b124", "§eProfit§7: §61,2M Coins"],
-    &["§b§lGhosts", "§eTués§7: §b312", "§eProfit§7: §64,8M Coins"],
+    &["§c§lQuests §7(2/5)", "§a✔ Bladesoul", "§c✖ §fGusher §7x3"],
+    &["§c§lMinibosses", "§fBladesoul§7: §b1m 12s", "§fAshfang§7: §aready"],
+    &["§6§lDojo", "§eStrength§7: §a842 §7(S)", "§eNext belt§7: §b1,240"],
+    &["§c§lKuudra T3", "§eProfit§7: §61.8M Coins", "§eSupplies§7: §b4§7/6"],
+    &["§5§lDragon", "§eEyes§7: §b6§7/8 §7(you: §d3§7)", "§eYour weight§7: §b410"],
+    &["§5§lZealots", "§eSince an Eye§7: §b184", "§eEndstone Protector§7: §b2m 10s"],
+    &["§5§lEnder Nodes", "§eMined§7: §b124", "§eProfit§7: §61.2M Coins"],
+    &["§b§lGhosts", "§eKilled§7: §b312", "§eProfit§7: §64.8M Coins"],
     &["§c§lSpider's Den", "§fArachne§7: §b4m 02s", "§fBroodmother§7: §eImminent"],
     &["§2Zealot 12§7: §b1,204§7/2,500 §8(-1,296)"],
     &["§5§lPlasmaflux §b42s §a12m"],
     &["§fFlint Arrow§7: §a1,204"],
-    &["§6§lZealot", "§eTués§7: §b124 §7(820/h)"],
-    &["§6§lChocolate Factory", "§ePlein dans§7: §b9h 12m", "§eTime Tower§7: §b2§7/3"],
-    &["§6§lStray Rabbits", "§eTrouvés§7: §b42"],
-    &["§6§lBazaar", "§a✔ §fEnchanted Coal", "§c✖ §fEnchanted Iron §7dépassé"],
-    &["§6§lCoins§7: §62,1M/h", "§eSession§7: §61,4M §7(41m)"],
-    &["§eVentes aux PNJ§7: §612,4M§7/200M"],
-    &["§d§lRelais", "§fHumeur§7: §a62%"],
+    &["§6§lZealot", "§eKilled§7: §b124 §7(820/h)"],
+    &["§6§lChocolate Factory", "§eFull in§7: §b9h 12m", "§eTime Tower§7: §b2§7/3"],
+    &["§6§lStray Rabbits", "§eFound§7: §b42"],
+    &["§6§lBazaar", "§a✔ §fEnchanted Coal", "§c✖ §fEnchanted Iron §7outbid"],
+    &["§6§lCoins§7: §62.1M/h", "§eSession§7: §61.4M §7(41m)"],
+    &["§eNPC sales§7: §612.4M§7/200M"],
+    &["§d§lRelay", "§fMood§7: §a62%"],
 ];
 /// The blocks that count what is earned: which, what stands still when it is paused, and the
 /// switch it follows until its own buttons are used. Diana's and the slayers' always do.
@@ -391,6 +392,10 @@ pub enum Move {
     Shut,
     /// Shows or hides a block, from the settings.
     Flip(usize),
+    /// Lists the islands whose blocks the editor can show, or folds the list.
+    Isles,
+    /// The one of the list, none for where the player is.
+    Isle(Option<usize>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -398,6 +403,8 @@ struct Spot {
     side: [u8; 2],
     off: [f32; 2],
     on: bool,
+    /// How large the player made it.
+    scale: f32,
 }
 impl Spot {
     fn at(&self, size: [f32; 2], screen: [f32; 2]) -> [f32; 2] {
@@ -417,7 +424,7 @@ impl Spot {
     }
 }
 fn home() -> [Spot; COUNT] {
-    KINDS.map(|(kind, _, side, off)| Spot { side, off, on: !matches!(kind, Inventory | Since) && !matches!(kind, Mines(n) if HIDDEN.contains(&n)) && !matches!(kind, Woods(n) if OFF.contains(&n)) && !matches!(kind, Kind::Farm(n) if UNFARMED.contains(&n)) && kind != Fest(UNSEEN) && !matches!(kind, Zone(n) if crate::zones::OFF.contains(&n)) })
+    KINDS.map(|(kind, _, side, off)| Spot { side, off, scale: 1.0, on: !matches!(kind, Inventory | Since) && !matches!(kind, Mines(n) if HIDDEN.contains(&n)) && !matches!(kind, Woods(n) if OFF.contains(&n)) && !matches!(kind, Kind::Farm(n) if UNFARMED.contains(&n)) && kind != Fest(UNSEEN) && !matches!(kind, Zone(n) if crate::zones::OFF.contains(&n)) })
 }
 
 /// An item and what is said of it.
@@ -428,6 +435,20 @@ pub struct Card {
 /// How wide a line with `§` codes is.
 fn long(line: &str, wide: &dyn Fn(&str) -> f32) -> f32 {
     paint::spans(line).iter().map(|s| wide(&s.text)).sum()
+}
+/// What surrounds an item's name in a line that shows its picture instead.
+const PICTURE: char = '\u{1}';
+const PICTURED: char = '\u{2}';
+const ICON: f32 = 11.0;
+/// "§712x §fName…": what is before the name, and the name with all that follows.
+fn counted(line: &str) -> Option<(&str, &str)> {
+    let at = line.find("x §f")?;
+    line.starts_with("§7").then(|| line.split_at(at + "x §f".len()))
+}
+fn pictured(line: &str) -> Option<(&str, &str, &str)> {
+    let (before, rest) = line.split_once(PICTURE)?;
+    let (name, after) = rest.split_once(PICTURED)?;
+    Some((before, name, after))
 }
 /// A cell of the inventory, its line included.
 const CELL: f32 = 18.0;
@@ -626,6 +647,11 @@ struct Editor {
     turned: BTreeSet<usize>,
     /// The block that follows the pointer, and where it was taken.
     held: Option<(usize, [f32; 2])>,
+    /// The island chosen, where the player is when none, and whether the list is open.
+    isle: Option<&'static str>,
+    listing: bool,
+    /// Notches of the wheel still to apply to the block under the pointer.
+    wheel: f32,
 }
 
 pub struct Hud {
@@ -679,6 +705,11 @@ pub struct Hud {
     pub quiet: Vec<&'static str>,
     /// Whether the world shows through the popups, which then have no edge.
     pub clear: bool,
+    /// Whether the profit trackers show items by their picture.
+    pub item_icons: bool,
+    /// The pictures of the items the trackers name, and those still to be made.
+    items: BTreeMap<String, Option<ItemStack>>,
+    items_wanted: std::cell::RefCell<Vec<String>>,
     pub bait: Option<Card>,
     /// The inventory without the hotbar.
     pub rows: Vec<Option<ItemStack>>,
@@ -705,7 +736,7 @@ impl Default for Hud {
             spots: home(), read: false, editor: None, frames: (0, 0), last: 0, fps: None, ages: VecDeque::new(), ping: None, trips: VecDeque::new(),
             time: String::new(), soulflow: None, health: None, mana: None, spent: None, cast: String::new(), defense: None, vitality: None, speed: None, xp: None,
             notices: VecDeque::new(), told: 0, seen: 0, bag: BTreeMap::new(), moved: Vec::new(), settles: 0, rings: false, board: Board::default(),
-            pet: None, pet_shows: [true, true, false, false], clear: false, quiet: Vec::new(), bait: None, rows: Vec::new(), diana: Default::default(), mining: Default::default(), hollows: None, woods: Default::default(), slay: Default::default(), farm: Default::default(), sea: Default::default(), fest: Default::default(), zone: Default::default(), spans: Default::default(), stays: [STAY; NOTICES.len()], icons: BTreeMap::new(), chosen: BTreeMap::new(),
+            pet: None, pet_shows: [true, true, false, false], clear: false, item_icons: false, items: BTreeMap::new(), items_wanted: Default::default(), quiet: Vec::new(), bait: None, rows: Vec::new(), diana: Default::default(), mining: Default::default(), hollows: None, woods: Default::default(), slay: Default::default(), farm: Default::default(), sea: Default::default(), fest: Default::default(), zone: Default::default(), spans: Default::default(), stays: [STAY; NOTICES.len()], icons: BTreeMap::new(), chosen: BTreeMap::new(),
         }
     }
 }
@@ -718,7 +749,7 @@ impl Hud {
         self.editor = Some(Editor::default());
     }
     /// Whether the editor shows block `n`: one that is on and has something to tell in `area`.
-    fn offers(&self, n: usize, area: &str) -> bool {
+    fn offers(&self, n: usize, area: &str, live: bool) -> bool {
         let kind = KINDS[n].0;
         let (here, now) = match kind {
             Hollows => (digs(kind, area), self.hollows.is_some()),
@@ -730,8 +761,10 @@ impl Hud {
             Fest(n) => (digs(kind, area), !self.fest[n].is_empty()),
             Zone(n) => (digs(kind, area), !self.zone[n].is_empty()),
             Profit | Mobs | Since => (false, self.diana.iter().any(|lines| !lines.is_empty())),
-            _ => (true, true),
+            _ => (true, false),
         };
+        // Of another island than the player's, what shows now says nothing.
+        let now = now && (live || matches!(kind, Profit | Mobs | Since) && area == "Hub");
         (here || now) && (self.spots[n].on || self.editor.as_ref().is_some_and(|e| e.turned.contains(&n)))
     }
     pub fn leave(&mut self) {
@@ -769,13 +802,14 @@ impl Hud {
                 spot.off = [x as f32, y as f32];
             }
             spot.on = kept.get("on").is_none_or(Json::is_true);
+            spot.scale = field("size").map_or(1.0, |s| (s as f32).clamp(0.5, 3.0));
         }
         // Each popup has its own switch: the block of them all has none.
         self.spots[NOTICE].on = true;
     }
     fn save(&self, world: &dyn World) {
         let blocks: Vec<_> = self.spots.iter().zip(KINDS).map(|(s, (_, name, ..))| {
-            format!("\"{name}\":{{\"sx\":{},\"sy\":{},\"x\":{},\"y\":{},\"on\":{}}}", s.side[0], s.side[1], s.off[0], s.off[1], s.on)
+            format!("\"{name}\":{{\"sx\":{},\"sy\":{},\"x\":{},\"y\":{},\"on\":{},\"size\":{}}}", s.side[0], s.side[1], s.off[0], s.off[1], s.on, s.scale)
         }).collect();
         world.keep(FILE, &format!("{{{}}}", blocks.join(",")));
     }
@@ -795,7 +829,25 @@ impl Hud {
             lines.push(Hauls::title(kind, say));
         }
         haul::told(Some(kind), &mut lines);
+        if self.item_icons {
+            for line in &mut lines {
+                let Some((count, name)) = counted(line) else { continue };
+                let (name, value) = name.split_once("§7:").map_or((name, String::new()), |(n, v)| (n, format!("§7:{v}")));
+                if !self.items.contains_key(name) {
+                    self.items_wanted.borrow_mut().push(name.to_owned());
+                }
+                *line = format!("{count}{PICTURE}{name}{PICTURED}{value}");
+            }
+        }
         lines
+    }
+    /// How wide a line is, an item's picture standing for its name.
+    fn line_wide(&self, line: &str, wide: &dyn Fn(&str) -> f32) -> f32 {
+        match pictured(line) {
+            Some((before, name, after)) if matches!(self.items.get(name), Some(Some(_))) => long(before, wide) + ICON + long(after, wide),
+            Some((before, name, after)) => long(before, wide) + wide(name) + long(after, wide),
+            None => long(line, wide),
+        }
     }
     /// A button under tracker `n`.
     pub fn track(&mut self, world: &dyn World, n: usize, what: Track) {
@@ -829,6 +881,7 @@ impl Hud {
             ].map(|(key, lit, what)| (world.say(key), lit, what));
             let wides = labels.each_ref().map(|l| p.width(&l.0).ceil() + 8.0);
             let wide = wides.iter().sum::<f32>() + 4.0;
+            let size = size.map(|s| s * spot.scale);
             let at = spot.at(size, screen);
             let left = at[0].min(screen[0] - wide - 2.0).max(2.0);
             // Under it, else over it, else beside the menu.
@@ -838,7 +891,10 @@ impl Hud {
             let Some((mut x, y)) = tries.into_iter().find(clear) else { continue };
             taken.push([x, y, wide, 13.0]);
             for ((label, lit, what), wide) in labels.into_iter().zip(wides) {
-                p.button([x, y, wide, 13.0], &label, lit, Action::Track(n, what));
+                let rect = [x, y, wide, 13.0];
+                p.fill(rect, if p.hover(rect) { 0x9000_0000 } else { 0x5000_0000 });
+                p.text(&label, x + 4.0, y + 3.0, if lit { 0xFFFF_FFFF } else { 0xFF8A_8A8A });
+                p.zone(rect, Action::Track(n, what));
                 x += wide + 2.0;
             }
         }
@@ -916,7 +972,7 @@ impl Hud {
             _ => {
                 let [name, level, xp, item] = self.pet_shows;
                 let first = format!("{}{}", if level { "§7[Lvl 187] " } else { "" }, if name { "§6Golden Dragon" } else { "" });
-                let rest = [(xp, "§7XP : §b12,3%"), (item, "§5Minos Relic")].into_iter().filter(|l| l.0).map(|l| l.1.to_owned());
+                let rest = [(xp, "§7XP : §b12.3%"), (item, "§5Minos Relic")].into_iter().filter(|l| l.0).map(|l| l.1.to_owned());
                 std::iter::once(first.trim_end().to_owned()).filter(|l| !l.is_empty()).chain(rest).collect()
             }
         };
@@ -983,8 +1039,8 @@ impl Hud {
             return Some(self.diana[n].as_slice().into());
         }
         let lines: &[&str] = match kind {
-            Profit => &["§6§lDiana Profit", "§72x §dChimera§7: §642,3M", "§7121x §9Griffin Feather§7: §615,8M", "§eBurrows§7: §b1,234 §7(§b210/h§7)", "§eProfit§7: §658,1M Coins §7(§69,8M/h§7)"],
-            Mobs => &["§6§lDiana Mobs", "§dMinos Inquisitor§7: §f12 §7(1,4%)", "§aMinos Hunter§7: §f310 §7(36,1%)"],
+            Profit => &["§6§lDiana Profit", "§72x §dChimera§7: §642.3M", "§7121x §9Griffin Feather§7: §615.8M", "§eBurrows§7: §b1,234 §7(§b210/h§7)", "§eProfit§7: §658.1M Coins §7(§69.8M/h§7)"],
+            Mobs => &["§6§lDiana Mobs", "§dMinos Inquisitor§7: §f12 §7(1.4%)", "§aMinos Hunter§7: §f310 §7(36.1%)"],
             _ => &["§6§lDiana Since", "§eMobs §7since §eInq§7: §b34", "§eInqs §7since §eChimera§7: §b3"],
         };
         sample.then(|| lines.iter().map(|l| (*l).to_owned()).collect())
@@ -1150,6 +1206,13 @@ impl Hud {
         let shown = self.notices.iter().filter(|n| n.alert.is_none()).map(|n| n.icon.as_str());
         let needed: Vec<_> = ICONS.iter().map(|i| i.0).filter(|name| shown.clone().chain(self.editor.is_some().then_some(ICONS[0].0)).any(|t| t == *name)).collect();
         self.pictures(world, &needed);
+        let wanted = std::mem::take(&mut *self.items_wanted.borrow_mut());
+        for name in wanted {
+            if !self.items.contains_key(&name) {
+                let made = crate::DATA.named(&name).and_then(|item| world.stack(&crate::ui::drawable(crate::DATA.item(item).snbt, |model| world.has_model(model))));
+                self.items.insert(name, made);
+            }
+        }
     }
     /// Makes the pictures of all the events, for the settings.
     pub fn picture_all(&mut self, world: &dyn World) {
@@ -1258,7 +1321,7 @@ impl Hud {
             Hollows => self.map(sample).map(|_| [crate::hollows::MAP; 2]),
             Profit | Mobs | Since | Mines(_) | Woods(_) | Slay(_) | Farm(_) | Sea(_) | Fest(_) | Zone(_) => {
                 let lines = self.diana_lines(kind, sample)?;
-                let widest = lines.iter().map(|l| long(l, wide)).fold(0.0, f32::max);
+                let widest = lines.iter().map(|l| self.line_wide(l, wide)).fold(0.0, f32::max);
                 // Bold letters are a pixel wider each.
                 Some([widest.ceil() + 14.0, lines.len() as f32 * 10.0])
             }
@@ -1279,7 +1342,22 @@ impl Hud {
             Profit | Mobs | Since | Mines(_) | Woods(_) | Slay(_) | Farm(_) | Sea(_) | Fest(_) | Zone(_) => {
                 let mut p = Painter { draw, mouse: [-1.0; 2], zones: &mut Vec::<(Rect, Action)>::new(), plain: false };
                 for (n, line) in self.diana_lines(kind, sample).iter().flat_map(|l| l.iter()).enumerate() {
-                    p.rich(line, x, y + n as f32 * 10.0, size[0] + 20.0);
+                    let at = y + n as f32 * 10.0;
+                    match pictured(line) {
+                        Some((before, name, after)) => {
+                            p.rich(before, x, at, size[0] + 20.0);
+                            let mut next = x + long(before, &|text| p.width(text));
+                            if let Some(Some(stack)) = self.items.get(name) {
+                                p.draw.item_stack(stack, [next, at - 1.0], 10.0);
+                                next += ICON;
+                            } else {
+                                p.rich(name, next, at, size[0] + 20.0);
+                                next += p.width(name);
+                            }
+                            p.rich(after, next, at, size[0] + 20.0);
+                        }
+                        None => p.rich(line, x, at, size[0] + 20.0),
+                    }
                 }
                 return;
             }
@@ -1338,8 +1416,8 @@ impl Hud {
     pub fn draw_board(&self, draw: &mut dyn DrawContext) {
         let spot = self.spot(Scoreboard);
         if let Some(size) = self.size(Scoreboard, &|text| draw.text_width(text), false).filter(|_| spot.on) {
-            let at = spot.at(size, draw.size());
-            self.board.draw(&self.board.lines, draw, at, size);
+            let at = spot.at(size.map(|s| s * spot.scale), draw.size());
+            self.board.draw(&self.board.lines, &mut Scaled { inner: draw, origin: at, scale: spot.scale }, at, size);
         }
     }
 
@@ -1360,22 +1438,26 @@ impl Hud {
                 _ => skyblock,
             };
             let Some(size) = self.size(kind, &|text| draw.text_width(text), false).filter(|_| shows && spot.on) else { continue };
-            let at = spot.at(size, screen);
+            let (scale, big) = (spot.scale, size.map(|s| s * spot.scale));
+            let at = spot.at(big, screen);
             let first = self.notices.iter().find(|n| n.alert.is_some() == (kind == Alert));
             // It comes from the nearest edge of the screen, and goes back there.
-            let slide = first.map_or([0.0; 2], |n| out(at, size, screen).map(|way| (way * n.away(now)).round()));
+            let slide = first.map_or([0.0; 2], |n| out(at, big, screen).map(|way| (way * n.away(now)).round()));
+            // A popup is sized about where it is while it slides.
+            let origin = if kind == Popup { [at[0] + slide[0], at[1] + slide[1]] } else { at };
+            let mut sized = Scaled { inner: &mut *draw, origin, scale };
             match (kind, first) {
-                (Popup, Some(notice)) => self.draw_popup(draw, [at[0] + slide[0], at[1] + slide[1]], size, &notice.icon, &notice.title, &notice.line),
-                (Alert, Some(notice)) => Self::draw_alert(draw, at, size[0], slide, &notice.title, &notice.line, notice.alert.unwrap_or(paint::WHITE)),
+                (Popup, Some(notice)) => self.draw_popup(&mut sized, [at[0] + slide[0], at[1] + slide[1]], size, &notice.icon, &notice.title, &notice.line),
+                (Alert, Some(notice)) => Self::draw_alert(&mut sized, at, size[0], slide.map(|s| s / scale), &notice.title, &notice.line, notice.alert.unwrap_or(paint::WHITE)),
                 (Popup | Alert, None) => {}
                 (Items, _) => {
-                    let mut p = Painter { draw: &mut *draw, mouse: [-1.0; 2], zones: &mut Vec::new(), plain: false };
+                    let mut p = Painter { draw: &mut sized, mouse: [-1.0; 2], zones: &mut Vec::new(), plain: false };
                     self.draw_items(&mut p, at, size, spot.side[0], false);
                 }
-                _ => self.draw_one(kind, draw, at, size, false),
+                _ => self.draw_one(kind, &mut sized, at, size, false),
             }
             if kind == Mana {
-                self.draw_spent(draw, at, size, now);
+                self.draw_spent(&mut sized, at, size, now);
             }
         }
     }
@@ -1397,7 +1479,7 @@ impl Hud {
         self.picture(world);
         let screen = p.draw.size();
         let [w, h] = screen;
-        let lines: Vec<_> = ["hql.hud.help1", "hql.hud.help2", "hql.hud.help3"].iter().flat_map(|key| p.wrap(&world.say(key), 184.0)).collect();
+        let lines: Vec<_> = ["hql.hud.help1", "hql.hud.help2", "hql.hud.wheel", "hql.hud.help3"].iter().flat_map(|key| p.wrap(&world.say(key), 184.0)).collect();
         let tall = 46.0 + lines.len() as f32 * 10.0;
         let window = [((w - 200.0) / 2.0).floor(), ((h - tall) / 2.0).floor(), 200.0, tall];
         let [x, y, wide, _] = window;
@@ -1410,46 +1492,81 @@ impl Hud {
         }
         p.button([x + 8.0, y + tall - 21.0, wide - 16.0, 15.0], &world.say("hql.hud.reset"), false, Action::Hud(Move::Reset));
 
-        let area = world.area();
+        let here = world.area();
+        let chosen = self.editor.as_ref().and_then(|e| e.isle);
+        let area = chosen.map_or_else(|| here.clone(), str::to_owned);
+        let live = chosen.is_none_or(|isle| crate::souls::island(isle) == crate::souls::island(&here));
         let mut over = None;
         for (n, (kind, name, ..)) in KINDS.into_iter().enumerate() {
-            if !self.offers(n, &area) {
+            if !self.offers(n, &area, live) {
                 continue;
             }
             let Some(size) = self.size(kind, &|text| p.width(text), true) else { continue };
             if let Some((_, grip)) = self.editor.as_ref().and_then(|e| e.held).filter(|held| held.0 == n) {
-                self.spots[n].put([p.mouse[0] - grip[0], p.mouse[1] - grip[1]], size, screen);
+                let big = size.map(|s| s * self.spots[n].scale);
+                self.spots[n].put([p.mouse[0] - grip[0], p.mouse[1] - grip[1]], big, screen);
             }
-            let (spot, at) = (self.spots[n], self.spots[n].at(size, screen));
-            let rect = [at[0] - 1.0, at[1] - 1.0, size[0] + 2.0, size[1] + 2.0];
+            let spot = self.spots[n];
+            let big = size.map(|s| s * spot.scale);
+            let at = spot.at(big, screen);
+            let rect = [at[0] - 1.0, at[1] - 1.0, big[0] + 2.0, big[1] + 2.0];
             let edge = if inside(rect, p.mouse) { paint::ORANGE } else { 0x80FF_FFFF };
             // Its edge alone: what is in it must be seen as it will be.
             p.fill(rect, if spot.on { 0x40FF_FFFF } else { 0x60FF_4030 });
             for side in [[rect[0], rect[1], rect[2], 1.0], [rect[0], rect[1] + rect[3] - 1.0, rect[2], 1.0], [rect[0], rect[1], 1.0, rect[3]], [rect[0] + rect[2] - 1.0, rect[1], 1.0, rect[3]]] {
                 p.fill(side, edge);
             }
+            let mut sized = Scaled { inner: &mut *p.draw, origin: at, scale: spot.scale };
             match kind {
-                Popup => self.draw_popup(p.draw, at, size, "Dark Auction", "Dark Auction", &world.say("hql.hud.auction").replace("{}", "05:00")),
-                Alert => Self::draw_alert(p.draw, at, size[0], [0.0; 2], "REEL !", &world.say("hql.lasso.now"), 0xFFFF_5555),
-                Items => self.draw_items(p, at, size, spot.side[0], true),
-                Scoreboard => self.board.draw(&self.board_lines(true), p.draw, at, size),
-                _ => self.draw_one(kind, p.draw, at, size, true),
+                Popup => self.draw_popup(&mut sized, at, size, "Dark Auction", "Dark Auction", &world.say("hql.hud.auction").replace("{}", "05:00")),
+                Alert => Self::draw_alert(&mut sized, at, size[0], [0.0; 2], "REEL !", &world.say("hql.lasso.now"), 0xFFFF_5555),
+                Items => self.draw_items(&mut Painter { draw: &mut sized, mouse: [-1.0; 2], zones: &mut Vec::new(), plain: false }, at, size, spot.side[0], true),
+                Scoreboard => self.board.draw(&self.board_lines(true), &mut sized, at, size),
+                _ => self.draw_one(kind, &mut sized, at, size, true),
             }
             if !spot.on {
                 p.fill(rect, 0xA020_1008);
             }
             p.zone(rect, Action::Hud(Move::Pick(n)));
             if inside(rect, p.mouse) {
-                over = Some((name, rect));
+                over = Some((n, name, rect));
             }
         }
-        if let Some((name, rect)) = over {
-            let label = world.say(&format!("hql.hud.{name}"));
+        // A notch of the wheel over a block is a tenth of its size.
+        let notches = self.editor.as_mut().map_or(0.0, |e| std::mem::take(&mut e.wheel));
+        if let Some((n, ..)) = over && notches != 0.0 {
+            self.spots[n].scale = ((self.spots[n].scale * 10.0 + notches).round() / 10.0).clamp(0.5, 3.0);
+            self.save(world);
+        }
+        if let Some((n, name, rect)) = over {
+            let label = format!("{} {:.0}%", world.say(&format!("hql.hud.{name}")), self.spots[n].scale * 100.0);
             let room = p.width(&label) + 8.0;
             let top = if rect[1] >= 15.0 { rect[1] - 14.0 } else { rect[1] + rect[3] + 2.0 };
             let left = rect[0].min(w - room).max(0.0);
             p.framed([left, top, room, 13.0], paint::EDGE, paint::WINDOW);
             p.centred(&label, [left, top, room, 13.0], paint::WHITE);
+        }
+        // At the top, over the blocks: the island whose HUD shows, and the others to choose from.
+        let said = if area.is_empty() { world.say("hql.hud.here") } else { area.clone() };
+        let wide = 140.0;
+        let left = ((w - wide) / 2.0).floor();
+        p.button([left, 2.0, wide, 14.0], &format!("> {said}"), false, Action::Hud(Move::Isles));
+        if self.editor.as_ref().is_some_and(|e| e.listing) {
+            let all = crate::shortcuts::ISLANDS.len() + 1;
+            let fit = (((h - 24.0) / 12.0).floor() as usize).max(1);
+            let columns = all.div_ceil(fit);
+            let rows = all.div_ceil(columns);
+            let start = ((w - columns as f32 * wide) / 2.0).floor();
+            let list = [start - 2.0, 17.0, columns as f32 * wide + 4.0, rows as f32 * 12.0 + 4.0];
+            p.framed(list, paint::EDGE, paint::WINDOW);
+            p.zone(list, Action::Hud(Move::Panel));
+            for at in 0..all {
+                let which = at.checked_sub(1);
+                let name = which.map(|i| crate::shortcuts::ISLANDS[i]);
+                let label = name.map_or_else(|| world.say("hql.hud.here"), str::to_owned);
+                let rect = [start + (at / rows) as f32 * wide, 19.0 + (at % rows) as f32 * 12.0, wide, 12.0];
+                p.button(rect, &label, name == chosen, Action::Hud(Move::Isle(which)));
+            }
         }
     }
     pub fn press(&mut self, world: &dyn World, what: Option<Move>, screen: [f32; 2], mouse: [f32; 2], right: bool) {
@@ -1464,7 +1581,7 @@ impl Hud {
             }
             Some(Move::Pick(n)) => {
                 let size = self.size(KINDS[n].0, &|text| world.width(&paint::styled(text)), true).unwrap_or_default();
-                let at = self.spots[n].at(size, screen);
+                let at = self.spots[n].at(size.map(|s| s * self.spots[n].scale), screen);
                 if let Some(e) = self.editor.as_mut() {
                     e.held = Some((n, [mouse[0] - at[0], mouse[1] - at[1]]));
                 }
@@ -1474,7 +1591,24 @@ impl Hud {
                 self.save(world);
             }
             Some(Move::Shut) => self.leave(),
+            Some(Move::Isles) => {
+                if let Some(e) = self.editor.as_mut() {
+                    e.listing = !e.listing;
+                }
+            }
+            Some(Move::Isle(which)) => {
+                if let Some(e) = self.editor.as_mut() {
+                    e.isle = which.and_then(|at| crate::shortcuts::ISLANDS.get(at).copied());
+                    e.listing = false;
+                }
+            }
             Some(Move::Panel | Move::Flip(_)) | None => {}
+        }
+    }
+    /// The wheel turned over the editor.
+    pub fn wheel(&mut self, up: f32) {
+        if let Some(e) = self.editor.as_mut() {
+            e.wheel += up.signum();
         }
     }
     /// The button went up.

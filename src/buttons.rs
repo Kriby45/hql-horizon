@@ -30,7 +30,9 @@ const USUAL: [&str; 24] = [
     "POTION", "NETHER_STAR", "ANVIL", "ENCHANTED_BOOK", "BOOK", "PAINTING", "COMMAND", "WHEAT",
 ];
 /// Heads that stand for places: a name to search and the skin.
-const HEADS: [(&str, &str); 26] = [
+const HEADS: [(&str, &str); 27] = [
+    // As Skyblocker's quick buttons show it.
+    ("Accessory Bag", "961a918c0c49ba8d053e522cb91abc74689367b4d8aa06bfc1ba9154730985ff"),
     ("Private Island", "c9c8881e42915a9d29bb61a16fb26d059913204d265df5b439b3d792acd56"),
     ("SkyBlock Hub", "d7cc6687423d0570d556ac53e0676cb563bbdd9717cd8269bdebed6f6d4e7bf8"),
     ("Dungeon Hub", "9b56895b9659896ad647f58599238af532d46db9c1b0389b8bbeb70999dab33d"),
@@ -260,6 +262,8 @@ pub fn icon_snbt(data: &Data, icon: &str) -> Option<String> {
 pub enum Icon {
     Goods(u32),
     Head(usize),
+    /// One of BAGS.
+    Bag(usize),
 }
 /// What the editor's controls do.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -536,6 +540,7 @@ impl Buttons {
         match edit {
             Edit::Icon(Icon::Goods(i)) => Some(data.item(i).name.to_owned()),
             Edit::Icon(Icon::Head(n)) => Some(HEADS[n].0.to_owned()),
+            Edit::Icon(Icon::Bag(n)) => Some(BAGS[n].0.to_owned()),
             Edit::Pick(n) if self.editor.as_ref().is_some_and(|e| e.dragged.is_none_or(|d| !d.2)) => {
                 self.command(n).filter(|c| !c.is_empty()).map(|c| format!("§6/{c}"))
             }
@@ -722,7 +727,71 @@ pub fn name(data: &Data, icon: Icon) -> String {
     match icon {
         Icon::Goods(i) => data.item(i).id.to_owned(),
         Icon::Head(n) => format!("skull:{}", HEADS[n].1),
+        Icon::Bag(n) => bag_icon(n),
     }
+}
+/// SkyBlock's bags and some entries of its menu, which no item stands for: each with what shows until the player's own
+/// menu of bags was seen, which has its true head.
+const BAGS: [(&str, &str); 8] = [("Pets", "BONE"), ("SkyBlock Leveling", "experience_bottle"), ("Collections", "PAINTING"), ("Quiver", "ARROW"), ("Potion Bag", "POTION"), ("Fishing Bag", "FISHING_ROD"), ("Sack of Sacks", "CHEST"), ("Time Pocket", "WATCH")];
+const BAG_FILE: &str = "bag_icons.txt";
+/// The skins seen for them, and whether the file of them was read.
+static SEEN_BAGS: std::sync::Mutex<([String; 8], bool)> = std::sync::Mutex::new(([const { String::new() }; 8], false));
+
+/// The skin of the head written in `snbt`, the end of its address.
+pub fn skin(snbt: &str) -> Option<String> {
+    let value = snbt.split("textures").skip(1).find_map(|rest| rest.split_once("value:\"").or_else(|| rest.split_once("\"value\":\"")))?.1.split('"').next()?;
+    let (mut bits, mut held, mut bytes) = (0u32, 0, Vec::new());
+    for c in value.bytes().filter(|c| *c != b'=') {
+        let six = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        bits = bits << 6 | u32::from(six);
+        held += 6;
+        if held >= 8 {
+            held -= 8;
+            bytes.push((bits >> held) as u8);
+        }
+    }
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let hash: String = text.split_once("/texture/")?.1.chars().take_while(char::is_ascii_hexdigit).collect();
+    (!hash.is_empty()).then_some(hash)
+}
+/// The menu "Your Bags", or SkyBlock's own, shows the items `seen`, each a name and its text; the skins are kept.
+pub fn learn_bags(world: &dyn crate::ui::World, seen: impl Iterator<Item = (String, String)>) {
+    let mut bags = SEEN_BAGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let read = read_bags(world, &mut bags);
+    let mut new = false;
+    for (name, snbt) in seen {
+        let Some(n) = BAGS.iter().position(|b| crate::data::plain(&name).trim() == b.0) else { continue };
+        if let Some(hash) = skin(&snbt).filter(|hash| *hash != read[n]) {
+            bags.0[n] = hash;
+            new = true;
+        }
+    }
+    if new {
+        world.keep(BAG_FILE, &bags.0.join("\n"));
+    }
+}
+fn read_bags(world: &dyn crate::ui::World, bags: &mut ([String; 8], bool)) -> [String; 8] {
+    if !std::mem::replace(&mut bags.1, true) {
+        for (kept, line) in bags.0.iter_mut().zip(world.load(BAG_FILE).unwrap_or_default().lines()) {
+            line.clone_into(kept);
+        }
+    }
+    bags.0.clone()
+}
+/// At each tick: reads what was kept, once.
+pub fn follow_bags(world: &dyn crate::ui::World) {
+    read_bags(world, &mut SEEN_BAGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+}
+fn bag_icon(n: usize) -> String {
+    let seen = SEEN_BAGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).0[n].clone();
+    if seen.is_empty() { BAGS[n].1.to_owned() } else { format!("skull:{seen}") }
 }
 pub fn search(data: &Data, query: &str, heads: bool) -> Vec<Icon> {
     if heads {
@@ -731,7 +800,11 @@ pub fn search(data: &Data, query: &str, heads: bool) -> Vec<Icon> {
     }
     let first: Vec<u32> = if query.is_empty() { USUAL.iter().filter_map(|id| data.find(id)).collect() } else { Vec::new() };
     let rest = data.search(query, None, false).into_iter().filter(|i| !first.contains(i));
-    first.iter().copied().chain(rest).map(Icon::Goods).collect()
+    // What no item stands for, like the bag, is found among the heads by the same words.
+    let heads = if query.is_empty() { Vec::new() } else { search(data, &query.to_lowercase(), true) };
+    let fits = |name: &str| query.split_whitespace().all(|word| name.to_lowercase().contains(&word.to_lowercase()));
+    let bags = (0..BAGS.len()).filter(|&n| !query.is_empty() && fits(BAGS[n].0)).map(Icon::Bag);
+    heads.into_iter().chain(bags).chain(first.iter().copied().chain(rest).map(Icon::Goods)).collect()
 }
 pub fn stack<'a>(stacks: &'a mut HashMap<String, Option<ItemStack>>, world: &dyn World, data: &Data, icon: &str) -> Option<&'a ItemStack> {
     if !stacks.contains_key(icon) {

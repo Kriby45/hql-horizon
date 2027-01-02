@@ -314,8 +314,20 @@ impl Places {
     pub fn of(&self, place: &str) -> &[String] {
         self.all.get(place).map_or(&[], Vec::as_slice)
     }
+    /// Whether the menu of `place`, which tells of `of` pages, shows what a search of the bag found
+    /// and not one of its pages.
+    pub fn searched(&self, place: &str, of: u32) -> bool {
+        searched(place, of, self.all.keys().map(String::as_str))
+    }
     /// Every item kept, with its place.
     pub fn items(&self) -> impl Iterator<Item = (&str, &str)> {
         self.all.iter().filter(|(place, _)| !copies(place)).flat_map(|(place, items)| items.iter().map(move |item| (place.as_str(), item.as_str())))
     }
+}
+
+/// The bag never loses a page: a menu with fewer than one `kept` of it is a search's, which holds
+/// only what was found and must not take the place of a page.
+pub fn searched<'a>(place: &str, of: u32, mut kept: impl Iterator<Item = &'a str>) -> bool {
+    let Some((bag, _)) = place.rsplit_once('_').filter(|(bag, _)| bag.ends_with("accessories")) else { return false };
+    kept.any(|name| name.rsplit_once('_').is_some_and(|(other, page)| other == bag && page.parse::<u32>().is_ok_and(|page| page > of)))
 }

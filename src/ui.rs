@@ -94,6 +94,8 @@ pub struct Options {
     pub blasts: usize,
     /// The places chosen among the settings' `PICKS`.
     pub picks: [usize; crate::settings::PICKS.len()],
+    /// The place of the size of the item in hand.
+    pub hand_size: usize,
     /// What items sell for shows in their tooltips, and what is on them beside.
     pub prices: bool,
 }
@@ -108,6 +110,8 @@ pub enum Action {
     Page(i32),
     Filter(usize),
     Settings,
+    /// The window of what came from Dungeon Explorer.
+    Extras,
     /// Keeps this value of a setting.
     Set(&'static str, &'static str),
     /// The next key pressed is to be this one of the two.
@@ -1501,6 +1505,10 @@ impl Ui {
             Action::Emblem(what) => self.menu.emblem(world, &mut self.hud, what),
             Action::Stretch(which, more) => self.hud.stretch(world, which, more),
             Action::Hush(id) => crate::sounds::turn(world, id),
+            Action::Extras => {
+                self.settings = false;
+                crate::extras::open(crate::extras::Page::Menu);
+            }
             Action::Layout => {
                 self.settings = false;
                 self.hud.edit();
@@ -1585,6 +1593,7 @@ impl Ui {
 
     pub fn wheel(&mut self, data: &Data, mouse: [f32; 2], up: f32) -> bool {
         if self.hud.editing() {
+            self.hud.wheel(up);
             return true;
         }
         if self.buttons.editing() {

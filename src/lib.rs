@@ -7,6 +7,7 @@ mod bait;
 mod binds;
 mod blasts;
 mod effects;
+mod extras;
 mod board;
 mod buttons;
 mod calendar;
@@ -46,12 +47,16 @@ mod hollows;
 mod hotf;
 mod hotm;
 mod hud;
+mod scaled;
+mod faded;
 mod hunt;
 mod isles;
 mod json;
 mod levels;
 mod locks;
 mod market;
+mod hand;
+mod meter;
 mod minion;
 mod missing;
 mod mytho;
@@ -541,6 +546,7 @@ fn options(host: &dyn ClientHost) -> Options {
         stays: stays(host),
         blasts: blasts::chosen(host),
         picks: std::array::from_fn(|n| settings::picked(host, n)),
+        hand_size: host.setting_choice(hand::KEY).map_or(hand::USUAL, |n| n as usize),
     }
 }
 /// How long the marks of the chat stay, by its place among the choices.
@@ -1053,23 +1059,69 @@ fn ours(host: &dyn ClientHost, screen: &str) -> bool {
 fn lockable(host: &dyn ClientHost) -> bool {
     on(host, "enabled") && here(host) && skyblock(host)
 }
+/// Whether the storage shows: the game's chest behind it is then not drawn.
+pub fn storage_alone() -> bool {
+    UI.try_lock().is_ok_and(|ui| ui.storage.on())
+}
+/// "+5 Kill Combo +3✯ Magic Find", and the line that says it ran out.
+pub fn kill_combo(line: &str) -> bool {
+    let line = line.trim();
+    (line.starts_with('+') && line.contains(" Kill Combo")) || line.starts_with("Your Kill Combo has expired")
+}
+static NO_CRUMBS: AtomicBool = AtomicBool::new(false);
+/// Whether a block being mined leaves no crumbs: asked for, on a farm.
+pub fn hides_crumbs() -> bool {
+    NO_CRUMBS.load(Relaxed)
+}
+fn follow_crumbs(host: &dyn ClientHost) {
+    let farm = lockable(host) && on(host, "farm_particles") && matches!(Game(host).area().as_str(), "Garden" | "The Farming Islands");
+    NO_CRUMBS.store(farm, Relaxed);
+}
+const CONTACTS: [&str; 12] = ["anita", "builder", "elizabeth", "george", "jacob", "kat", "maddox", "marco", "mort", "queen_mismyla", "sirius", "trinity"];
+const CONTACT_FILE: &str = "contacts.txt";
+fn contact(word: &str) -> Option<String> {
+    let word = word.trim().to_ascii_lowercase();
+    (!word.is_empty() && word.len() <= 32 && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(word)
+}
+fn kept_contacts(host: &dyn ClientHost) -> Vec<String> {
+    Game(host).load(CONTACT_FILE).unwrap_or_default().lines().filter_map(contact).take(64).collect()
+}
+fn contacts(host: &dyn ClientHost) -> Vec<String> {
+    let mut all: Vec<String> = CONTACTS.iter().map(|c| (*c).to_owned()).chain(kept_contacts(host)).collect();
+    all.sort();
+    all.dedup();
+    all
+}
 fn locks() -> MutexGuard<'static, locks::Locks> {
     LOCKS.lock().unwrap_or_else(PoisonError::into_inner)
 }
-fn locked(host: &dyn ClientHost, stack: Option<&ItemStack>) -> bool {
+/// Whether `stack`, in the place `slot` of the inventory, is locked.
+fn locked(host: &dyn ClientHost, stack: Option<&ItemStack>, slot: usize) -> bool {
     stack.is_some_and(|stack| {
         // The coins of the Safari are there to be thrown.
         if woods::wild() && on(host, "safari_coins") && woods::throwable(stack) {
             return false;
         }
         let mut locks = locks();
-        locks.any(&Game(host)) && locks.has(&Game(host), &locks::of(host, stack))
+        locks.any(&Game(host)) && locks.has(&Game(host), &locks::of(host, stack, slot))
     })
 }
 /// The player's own stack in slot `n` of the open menu.
 fn own_stack(host: &dyn ClientHost, menu: MenuRef, n: usize) -> Option<ItemStack> {
     let count = (0..).map_while(|n| menu.slot(host, n)).count();
     locks::own(count).contains(&n).then(|| menu.slot(host, n).flatten()).flatten()
+}
+/// The place in the inventory of slot `n` of the open menu, when it is the player's own.
+fn own_slot(host: &dyn ClientHost, menu: MenuRef, n: usize) -> Option<usize> {
+    locks::inventory((0..).map_while(|n| menu.slot(host, n)).count(), n)
+}
+/// Whether the item in slot `n` of the open menu is a locked one of the player's.
+fn locked_at(host: &dyn ClientHost, menu: MenuRef, n: usize) -> bool {
+    own_slot(host, menu, n).is_some_and(|slot| locked(host, menu.slot(host, n).flatten().as_ref(), slot))
+}
+/// The place in the hotbar of the item in the main hand.
+fn chosen_slot(host: &dyn ClientHost) -> usize {
+    host.local_player().and_then(|p| p.selected_slot(host)).unwrap_or(0) as usize
 }
 /// The player's own inventory, open.
 fn own_menu(host: &dyn ClientHost) -> Option<MenuRef> {
@@ -1092,16 +1144,16 @@ fn bound(host: &dyn ClientHost, menu: MenuRef) -> Option<Option<(usize, u8)>> {
         open_binds(host, &mut ui);
         ui.binds.swap(slot)?
     };
-    let stays = |n: usize| locked(host, menu.slot(host, n).flatten().as_ref());
+    let stays = |n: usize| locked_at(host, menu, n);
     Some((!stays(place) && !stays(36 + usize::from(bar))).then_some((place, bar)))
 }
 /// Whether the pointer is on a locked item of the player's.
 fn on_locked(host: &dyn ClientHost, menu: MenuRef) -> bool {
-    menu.hovered_slot(host).is_some_and(|n| locked(host, own_stack(host, menu, n).as_ref()))
+    menu.hovered_slot(host).is_some_and(|n| locked_at(host, menu, n))
 }
 /// Whether the item in slot `n` of the hotbar is locked.
 fn hotbar_locked(host: &dyn ClientHost, n: usize) -> bool {
-    host.local_inventory().is_some_and(|all| locked(host, all.get(n).and_then(Option::as_ref)))
+    host.local_inventory().is_some_and(|all| locked(host, all.get(n).and_then(Option::as_ref), n))
 }
 /// `key.hotbar.3` is slot 2.
 fn hotbar_key(mapping: &str) -> Option<usize> {
@@ -1115,7 +1167,7 @@ fn would_move(host: &dyn ClientHost, key: &str) -> bool {
     }
     host.all_keybinds().iter().filter(|k| k.owner.is_empty() && k.key == key).any(|k| match k.id.as_str() {
         "key.drop" => on_locked(host, menu),
-        "key.swapOffhand" => on_locked(host, menu) || locked(host, host.local_held_stack(Hand::Off).as_ref()),
+        "key.swapOffhand" => on_locked(host, menu) || locked(host, host.local_held_stack(Hand::Off).as_ref(), locks::OFF_HAND),
         id => hotbar_key(id).is_some_and(|n| on_locked(host, menu) || hotbar_locked(host, n)),
     })
 }
@@ -1366,7 +1418,8 @@ fn follow(host: &dyn ClientHost, ui: &mut Ui, panel: [f32; 4]) {
 /// Reads the open menu if it is one of the storage's, and finds everything its place.
 fn follow_storage(host: &dyn ClientHost, ui: &mut Ui, screen: &ScreenView<'_>, size: [f32; 2]) {
     let open = screen.title.and_then(|title| storage::shown(&data::plain(&title.plain())));
-    let found = open.filter(|_| on(host, "storage") && skyblock(host)).and_then(|open| {
+    ui.storage.told(on(host, "storage"));
+    let found = open.filter(|_| (on(host, "storage") || ui.storage.asked_plain()) && skyblock(host)).and_then(|open| {
         let menu = host.screen_menu()?;
         let slots = (0..).map_while(|n| menu.slot(host, n)).count();
         (slots > 45 && slots <= 90).then_some((open, menu, slots - 36))
@@ -1520,6 +1573,9 @@ fn follow_places(host: &dyn ClientHost, ui: &mut Ui, screen: &ScreenView<'_>) {
         }
         return;
     }
+    if title == "Your Bags" || title == "SkyBlock Menu" {
+        buttons::learn_bags(&world, stacks.iter().flatten().filter_map(|s| Some((world.lines(s).first()?.clone(), world.snbt(s)?))));
+    }
     if title.ends_with(" Museum") {
         ui.places.mine = title == "Your Museum";
     }
@@ -1544,7 +1600,7 @@ fn follow_places(host: &dyn ClientHost, ui: &mut Ui, screen: &ScreenView<'_>) {
         }
     }
     // Nothing has come yet when all is empty.
-    if let Some(place) = place && stacks.iter().any(Option::is_some) {
+    if let Some(place) = place && stacks.iter().any(Option::is_some) && !ui.places.searched(&place, missing::pages(&title)) {
         ui.places.learn(&world, &place, stacks.into_iter().map(|s| s.filter(known)).collect());
     }
 }
@@ -1765,6 +1821,7 @@ fn follow_hud(host: &dyn ClientHost) {
     let hud = &mut ui.hud;
     hud.load(&game);
     hud.clear = host.setting_choice("notif_style") == Some(1);
+    hud.item_icons = on(host, "track_icons");
     hud.quiet = ["hql.notif.events", "hql.notif.mining", "hql.notif.foraging", "hql.notif.hunt", "hql.notif.slayer", "hql.notif.farming", "hql.notif.fishing", "hql.notif.rift", "hql.notif.combat", "hql.notif.factory", "hql.notif.market"].into_iter().filter(|name| !on(host, settings::group(name))).collect();
     hud.age(now, host.clock().map(|c| c.game_time));
     if hud.has(hud::INVENTORY) && here(host) && skyblock(host) {
@@ -1899,9 +1956,26 @@ fn open_pets(host: &dyn ClientHost, ui: &mut Ui) {
 #[derive(Default)]
 struct Mod;
 
+/// What is written over the pictures of some items.
+struct Decorated;
+#[mod_api::horizon_part]
+impl mod_api::ItemPart for Decorated {
+    fn item_decorations(&self, host: &dyn ClientHost, event: &mut mod_api::ItemDecorationsEvent<'_>) {
+        extras::over_item(host, event.stack, [event.x, event.y], event.draw);
+    }
+}
+/// The lowest price of `id` at the auctions, for what asks from outside the interface.
+pub(crate) fn lowest_bin(id: &str) -> f64 {
+    UI.try_lock().map_or(0.0, |ui| ui.prices.lowest(id))
+}
 #[mod_api::horizon_mod]
 impl Hooks for Mod {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        extras::register(registrar);
+        for item in ["minecraft:player_head", "minecraft:enchanted_book", "minecraft:cake"] {
+            let item = registrar.item_key(item);
+            registrar.item_part(item, Decorated);
+        }
         let events = calendar::EVENTS.iter().map(|e| (e.key, true));
         for (key, starts) in settings::SWITCHES.into_iter().chain(sounds::SOUNDS.map(|s| (s.0, true))).chain(events) {
             let spec = SettingSpec::toggle(key, format!("option.hql.{key}"), starts);
@@ -1930,6 +2004,7 @@ impl Hooks for Mod {
             families.extend(kinds.iter().map(|id| (registrar.particle_key(&format!("minecraft:{id}")), n as u32)));
         }
         let _ = effects::KINDS.set(families);
+        registrar.register_setting(SettingSpec::choice(hand::KEY, "hql.hand.size", hand::SIZES, hand::USUAL as _)).expect("option keys are valid and unique");
         for (key, name, _, names, starts) in settings::PICKS {
             registrar.register_setting(SettingSpec::choice(key, name, names, starts as _)).expect("option keys are valid and unique");
         }
@@ -1951,8 +2026,9 @@ impl Hooks for Mod {
         std::thread::spawn(|| LazyLock::force(&DATA));
     }
 
-    fn register_client_commands(&self, _: &mut dyn ClientHost, event: &mut RegisterClientCommandsEvent<'_>) {
-        event.commands.extend(["hql", "hql <search:text>", "hql button", "hql search", "hql shortcut", "hql souls reset", "hql souls all", "hql cats reset", "hql cats all", "hql notif", "hql notif <text:text>", "hql greenhouse", "hql greenhouse <plan:text>", "hql speed <speed:word>", "hql farm start", "pv", "pv <player:word>", "hud", "tps", "sendcoord", "sendcoord <title:text>", "hql route", "hql route <what:text>", "hql way", "hql way <place:text>", "hql mining reset", "hql shard", "hql shard <what:text>", "chat clear"].into_iter().chain(SHORT.map(|s| s.0)).chain(WARPS.iter().copied()).map(Command::new));
+    fn register_client_commands(&self, host: &mut dyn ClientHost, event: &mut RegisterClientCommandsEvent<'_>) {
+        event.commands.extend(contacts(host).iter().map(|name| Command::new(&format!("call {name}"))));
+        event.commands.extend(["hql", "hql <search:text>", "hql button", "hql search", "hql shortcut", "hql souls reset", "hql souls all", "hql cats reset", "hql cats all", "hql notif", "hql notif <text:text>", "hql greenhouse", "hql greenhouse <plan:text>", "hql speed <speed:word>", "hql farm start", "pv", "pv <player:word>", "hud", "tps", "sendcoord", "sendcoord <title:text>", "hql route", "hql route <what:text>", "hql way", "hql way <place:text>", "hql mining reset", "hql shard", "hql shard <what:text>", "chat clear", "hql extras"].into_iter().chain(SHORT.map(|s| s.0)).chain(WARPS.iter().copied()).map(Command::new));
     }
     // The chat stays, whatever changes; `/chat clear` is what empties it.
     fn client_chat_clear(&self, host: &mut dyn ClientHost, _: &mut ClientChatClearEvent) -> Flow {
@@ -1964,6 +2040,17 @@ impl Hooks for Mod {
     }
 
     fn command(&self, host: &mut dyn ClientHost, event: &mut CommandEvent<'_>) -> Flow {
+        if event.command.trim() == "hql extras" {
+            extras::open(extras::Page::Menu);
+            return Flow::Cancel;
+        }
+        if let Some(name) = event.command.strip_prefix("call ").and_then(contact) {
+            let mut known = kept_contacts(host);
+            if name != "slayer" && !known.contains(&name) && !CONTACTS.contains(&name.as_str()) {
+                known.push(name);
+                Game(host).keep(CONTACT_FILE, &known.join("\n"));
+            }
+        }
         if on(host, "enabled") && here(host) && let Some(command) = shortcuts::stands(event.command) {
             later().run.push(command);
             return Flow::Cancel;
@@ -1972,6 +2059,9 @@ impl Hooks for Mod {
     }
 
     fn client_chat_received(&self, host: &mut dyn ClientHost, event: &mut ClientChatReceivedEvent<'_>) -> Flow {
+        if event.system && here(host) {
+            extras::chat(host, event.message, event.overlay);
+        }
         if event.system && event.overlay && on(host, "enabled") && here(host) && skyblock(host) {
             digs::hear_bar(host, &event.message.plain());
             garden::hear_bar(host, &event.message.plain());
@@ -1983,6 +2073,9 @@ impl Hooks for Mod {
             if left != line.split("  ").map(str::trim).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("     ") {
                 *event.message = paint::styled(&left);
             }
+        }
+        if event.system && !event.overlay && here(host) && on(host, "enabled") && on(host, "chat_combo") && kill_combo(&data::plain(&event.message.plain())) {
+            return Flow::Cancel;
         }
         if event.system && !event.overlay && here(host) {
             if on(host, "enabled") && on(host, "pop_mines") && let Some(name) = hud::started(&data::plain(&event.message.plain())) {
@@ -2064,6 +2157,10 @@ impl Hooks for Mod {
     }
 
     fn play_sound(&self, _: &dyn LoopContext, event: &mut PlaySoundEvent<'_>) {
+        let heard = event.original;
+        if extras::sound(&heard.identifier, heard.position, heard.volume, heard.pitch, event.starting) && event.sound.is_some() {
+            *event.sound = None;
+        }
         let sound = event.original;
         if sound.identifier.ends_with("note_block.bass") {
             isles::note(sound.pitch);
@@ -2102,9 +2199,15 @@ impl Hooks for Mod {
         if let Some((at, turn)) = aids::holds(host, event.render.hand, event.render.stack, event.render.equip) {
             (event.render.translation, event.render.rotation) = (at, turn);
         }
+        let size = host.setting_choice(hand::KEY).map_or(hand::USUAL, |n| n as usize);
+        if size != hand::USUAL && on(host, "enabled") {
+            let off = event.render.hand == Hand::Off;
+            (event.render.translation, event.render.scale) = hand::sized(off, size, event.render.translation, event.render.rotation);
+        }
         Flow::Continue
     }
     fn render_name_tag(&self, host: &dyn ClientHost, event: &mut RenderNameTagEvent<'_>) {
+        extras::name_tag(host, event.entity_id, event.kind, &mut event.visible);
         if event.visible && let Some(short) = event.text.as_deref().and_then(|t| combat::damage(&t.to_string())) && lockable(host) && on(host, "short_damage") {
             *event.text = Some(short);
         }
@@ -2113,6 +2216,9 @@ impl Hooks for Mod {
         }
     }
     fn client_particle_added(&self, _: &dyn LoopContext, event: &mut ClientParticleAddedEvent<'_>) -> Flow {
+        if extras::puffs(event.options, event.position) {
+            return Flow::Cancel;
+        }
         if slayers::clears(event.position) || blasts::clears(event.options.ty, event.position) || effects::clears(event.options.ty) { Flow::Cancel } else { Flow::Continue }
     }
     fn camera_overlay_pre(&self, host: &dyn ClientHost, event: &mut CameraOverlayPreEvent<'_>) -> Flow {
@@ -2122,6 +2228,9 @@ impl Hooks for Mod {
         if effects::weather(host) { Flow::Cancel } else { Flow::Continue }
     }
     fn extract_block_screen_effect(&self, host: &dyn ClientHost, event: &mut ExtractBlockScreenEffectEvent) -> Flow {
+        if matches!(event.effect, mod_api::BlockScreenEffect::Block) && extras::hides_stuck() {
+            return Flow::Cancel;
+        }
         if effects::block_overlay(host, event.effect) { Flow::Cancel } else { Flow::Continue }
     }
     fn interaction_key_mapping_triggered(&self, host: &mut dyn ClientHost, event: &mut InteractionKeyMappingTriggeredEvent) -> Flow {
@@ -2163,6 +2272,9 @@ impl Hooks for Mod {
         Flow::Continue
     }
     fn client_packet_send(&self, host: &dyn ClientHost, event: &mut ClientPacketSendEvent<'_>) -> Flow {
+        if extras::sends(event.packet.id.path()) {
+            return Flow::Cancel;
+        }
         if HUNTS.load(Relaxed) && matches!(event.packet.id.path(), "player_action" | "use_item_on" | "use_item") {
             let now = host.millis();
             if let Some(CrosshairTarget::Block { pos, .. }) = host.crosshair_target() {
@@ -2191,12 +2303,16 @@ impl Hooks for Mod {
     }
 
     fn client_packet(&self, host: &mut dyn ClientHost, event: &mut ClientPacketEvent<'_>) {
+        if event.packet.id.path() == "ping" {
+            extras::ping(host);
+        }
         if SENT.load(Relaxed) > 0 && event.packet.id.path() == "pong_response" {
             TRIP.store(host.millis().saturating_sub(SENT.swap(0, Relaxed)) + 1, Relaxed);
         }
     }
 
     fn client_packet_body(&self, host: &mut dyn ClientHost, event: &mut ClientPacketBodyEvent<'_>) {
+        extras::packet(host, event.packet.id.path(), event.body);
         match event.packet.id.path() {
             "level_particles" => {}
             "set_entity_data" => {
@@ -2232,7 +2348,8 @@ impl Hooks for Mod {
             }
         }
     }
-    fn client_level_unload(&self, _: &mut dyn ClientHost, _: &mut ClientLevelUnloadEvent<'_>) {
+    fn client_level_unload(&self, host: &mut dyn ClientHost, _: &mut ClientLevelUnloadEvent<'_>) {
+        extras::left(host);
         burrows().clear();
         bosses().clear();
         digs::leave();
@@ -2269,6 +2386,10 @@ impl Hooks for Mod {
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        {
+            let (here, area) = (here(host), Game(host).area());
+            extras::tick(host, here, &area);
+        }
         // No menu came: the game gets the pointer after all. With a screen open it takes none.
         if OWED.load(Relaxed) && host.millis() >= FREE.load(Relaxed) {
             arrived();
@@ -2298,16 +2419,24 @@ impl Hooks for Mod {
         slayers::follow(host);
         blasts::follow(host);
         effects::follow(host);
+        follow_crumbs(host);
         garden::follow(host);
         waters::follow(host);
         feasts::follow(host);
         years::follow(host);
         zones::follow(host);
-        shortcuts::follow(&Game(host), &|key| host.key_input_glyph(key).map(|g| g.label().to_owned()));
+        buttons::follow_bags(&Game(host));
+        {
+            let tab = host.client_session().client_tab_list();
+            let class = tab.and_then(|tab| shortcuts::class_of(tab.entries.iter().map(|e| e.display.plain()), &own_name(host)));
+            shortcuts::place(&Game(host).area(), class);
+        }
+        shortcuts::follow(&Game(host),&|key| host.key_input_glyph(key).map(|g| g.label().to_owned()));
+        hand::follow(if on(host, "enabled") { settings::picked(host, settings::HAND_FATIGUE) } else { 0 });
         sounds::follow(&Game(host), lockable(host), &|key| on(host, key));
         follow_ping(host);
         listen(host);
-        if (on(host, "item_prices") || on(host, "chest_value")) && here(host) && skyblock(host) {
+        if (on(host, "item_prices") || on(host, "chest_value") || on(host, "meter_ratio") || on(host, "meter_top")) && here(host) && skyblock(host) {
             let now = host.millis();
             for (n, url) in price::SOURCES.into_iter().enumerate() {
                 if now >= ASK[n].load(Relaxed) {
@@ -2472,6 +2601,9 @@ impl Hooks for Mod {
     }
 
     fn screen_render_pre(&self, host: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow {
+        if extras::screen_pre(host, &event.screen, event.draw) {
+            return Flow::Cancel;
+        }
         // On the title screen too, where no tick runs.
         tell_theme(host);
         if searching(host, event.screen.id) {
@@ -2507,6 +2639,7 @@ impl Hooks for Mod {
         let mut ui = ui();
         let tints = on(host, "rarity_colors");
         ui.storage.tints = tints;
+        ui.storage.clear = on(host, "storage_clear");
         if ui.storage.on() {
             let plain = !dress(host);
             ui.draw_storage(event.draw, &Game(host), event.screen.mouse, plain);
@@ -2586,6 +2719,7 @@ impl Hooks for Mod {
         digs::slots(host, event.draw, title.trim(), screen.rect);
         woods::slots(host, event.draw, title.trim(), screen.rect, &ui);
         slayers::slots(host, event.draw, title.trim(), screen.rect);
+        meter::slots(host, event.draw, title.trim(), screen.rect, &ui.prices, &taken, screen.mouse, !options.colours);
         garden::slots(host, event.draw, title.trim(), screen.rect, &ui);
         waters::reads(host, title.trim());
         feasts::slots(host, event.draw, title.trim(), screen.rect, &ui);
@@ -2600,7 +2734,7 @@ impl Hooks for Mod {
                     Some(slots) => slots.get(n).copied().flatten(),
                     None => host.screen_slot(n).map(|[x, y]| [screen.rect[0] + x, screen.rect[1] + y]),
                 };
-                if let Some(at) = at && locked(host, stacks[n].as_ref()) {
+                if let (Some(at), Some(slot)) = (at, locks::inventory(stacks.len(), n)) && locked(host, stacks[n].as_ref(), slot) {
                     locks::draw(event.draw, at);
                 }
             }
@@ -2662,6 +2796,9 @@ impl Hooks for Mod {
     }
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        if extras::screen_post(host, &event.screen, event.draw) {
+            return;
+        }
         if searching(host, event.screen.id) {
             let plain = !dress(host);
             // The window's lock first, as where the menus are read.
@@ -2753,6 +2890,12 @@ impl Hooks for Mod {
             *event.elements = Game(host).lines(kept).iter().map(|line| line_of(paint::styled(line))).collect();
         }
         let stack = kept.as_ref().unwrap_or(event.stack);
+        if ui.shown(now) && on(host, "red_stars") && here(host) && skyblock(host)
+            && event.elements.first().and_then(words).is_some()
+            && let Some(title) = Game(host).lines(stack).first().and_then(|name| stack::red_stars(name))
+        {
+            event.elements[0] = line_of(paint::styled(&title));
+        }
         if ui.shown(now) && here(host) && skyblock(host)
             && let Some(tag) = stack::tag(stack).filter(|tag| stack::entry(tag, "id").is_some())
         {
@@ -2765,6 +2908,9 @@ impl Hooks for Mod {
             if let Some((at, more)) = change.more {
                 event.elements.splice(at..at, more.into_iter().map(element));
             }
+            if enchants::told_twice(&lines) {
+                event.elements.remove(1);
+            }
         }
         if ui.shown(now) && on(host, "item_prices") && here(host) && skyblock(host)
             && !event.elements.is_empty()
@@ -2773,7 +2919,7 @@ impl Hooks for Mod {
             let lines = Game(host).lines(stack);
             let (tag, say) = (stack::tag(stack), |key: &str| Game(host).say(key));
             let more = ui.sacks.tip(&DATA, &ui.prices, tag, &lines, &say);
-            let more = more.unwrap_or_else(|| ui.prices.stack(&DATA, tag, &lines, f64::from(stack.count()), &say));
+            let more = more.unwrap_or_else(|| ui.prices.stack(&DATA, tag, &lines, meter::count(&lines, stack.count()), &say));
             event.elements.extend(more.iter().map(|line| line_of(paint::styled(line))));
         }
         if ui.shown(now) && (on(host, "museum_tip") || on(host, "bag_tip")) && here(host) && skyblock(host)
@@ -2811,6 +2957,11 @@ impl Hooks for Mod {
             let at = event.elements.len().min(1);
             event.elements.splice(at..at, lines.iter().map(|line| line_of(paint::styled(line))));
         }
+        if ui.shown(now) && on(host, "meter_ratio") && here(host) && skyblock(host)
+            && let Some(line) = meter::tip(host, stack, &ui.prices)
+        {
+            event.elements.push(line_of(paint::styled(&line)));
+        }
         let texts: Vec<&Text> = event.elements.iter().map_while(words).collect();
         // One with a picture, a bundle's, reads the wheel itself.
         if !ui.shown(now) || texts.is_empty() || texts.len() < event.elements.len() {
@@ -2831,6 +2982,9 @@ impl Hooks for Mod {
     }
 
     fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseButtonPressedPreEvent<'_>) -> Flow {
+        if extras::press(host, &event.screen, event.button) {
+            return Flow::Cancel;
+        }
         if event.screen.id.starts_with("chat") && on(host, "enabled") && on(host, "chat_copy") && ui::button_name(event.button) == keys(host)[settings::COPY].name {
             COPIES.store(true, Relaxed);
             return Flow::Continue;
@@ -2860,6 +3014,9 @@ impl Hooks for Mod {
     }
 
     fn screen_mouse_button_released_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseButtonReleasedPreEvent<'_>) -> Flow {
+        if extras::release(host, event.screen.id) {
+            return Flow::Cancel;
+        }
         if !either(host, event.screen.id) {
             return Flow::Continue;
         }
@@ -2882,6 +3039,9 @@ impl Hooks for Mod {
 
     // Comes after the release above, and may change the menu.
     fn container_mouse_input_pre(&self, host: &mut dyn ClientHost, event: &mut ContainerMouseInputPreEvent) -> Flow {
+        if let (mod_api::ContainerMouseInput::Button { pressed: true, .. }, Some(slot)) = (event.input, event.menu.hovered_slot(host)) && extras::refuses(slot) {
+            return Flow::Cancel;
+        }
         if matches!(event.input, ContainerMouseInput::Button { pressed: false, .. }) && std::mem::take(&mut ui().astray) {
             event.menu.cancel_quick_craft(host);
         }
@@ -2966,6 +3126,9 @@ impl Hooks for Mod {
     }
 
     fn screen_mouse_scrolled_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseScrolledPreEvent<'_>) -> Flow {
+        if extras::scroll(host, event.screen.id, event.scroll[1] as f32) {
+            return Flow::Cancel;
+        }
         if searching(host, event.screen.id) {
             searches().wheel(event.scroll[1] as f32);
             return Flow::Cancel;
@@ -2980,6 +3143,9 @@ impl Hooks for Mod {
     }
 
     fn screen_key_pressed_pre(&self, host: &dyn ClientHost, event: &mut ScreenKeyPressedPreEvent<'_>) -> Flow {
+        if extras::key(host, &event.screen, event.key, event.modifiers, event.repeat) {
+            return Flow::Cancel;
+        }
         if !event.repeat && event.screen.id.starts_with("chat") && on(host, "enabled") && on(host, "chat_copy") {
             let copy = &keys(host)[settings::COPY];
             if event.key == copy.name && event.modifiers as u32 & 7 == copy.held {
@@ -3032,10 +3198,13 @@ impl Hooks for Mod {
             // The anvil has a box to write in.
             let writes = event.screen.menu.is_some_and(|menu| menu.ends_with("anvil"));
             if event.key == lock.name && event.modifiers as u32 & 7 == lock.held && !writes {
-                let stack = host.screen_menu().and_then(|menu| own_stack(host, menu, menu.hovered_slot(host)?));
-                if let Some(stack) = stack {
+                let held = host.screen_menu().and_then(|menu| {
+                    let n = menu.hovered_slot(host)?;
+                    Some((own_stack(host, menu, n)?, own_slot(host, menu, n)?))
+                });
+                if let Some((stack, slot)) = held {
                     if !event.repeat {
-                        locks().turn(&Game(host), locks::of(host, &stack));
+                        locks().turn(&Game(host), locks::of(host, &stack, slot));
                     }
                     taken = true;
                 }
@@ -3102,7 +3271,7 @@ impl Hooks for Mod {
             return;
         }
         if let Some(stack) = host.local_held_stack(Hand::Main) {
-            let on = locks().turn(&Game(host), locks::of(host, &stack));
+            let on = locks().turn(&Game(host), locks::of(host, &stack, chosen_slot(host)));
             let line = Game(host).say(if on { "hql.lock.on" } else { "hql.lock.off" });
             let _ = host.show_action_bar(paint::styled(&line));
         }
@@ -3130,7 +3299,7 @@ impl Hooks for Mod {
         // A key of the player's shortcuts does that alone.
         let with = host.modifiers();
         let held = u32::from(with.shift()) | u32::from(with.control()) << 1 | u32::from(with.alt()) << 2;
-        if shortcuts::keyed(held) && on(host, "enabled") && here(host) && host.all_keybinds().iter().any(|k| k.id == event.mapping && shortcuts::pressed(&k.key, held).is_some()) {
+        if shortcuts::keyed(held) && on(host, "enabled") && here(host) && host.all_keybinds().iter().any(|k| k.id == event.mapping && shortcuts::own_bit(&k.key) == 0 && shortcuts::pressed(&k.key, held).is_some()) {
             return Flow::Cancel;
         }
         let now = host.millis();
@@ -3155,9 +3324,9 @@ impl Hooks for Mod {
             return if same && held.is_some() { Flow::Cancel } else { Flow::Continue };
         }
         let (at, n) = *CHOSEN.lock().unwrap_or_else(PoisonError::into_inner);
-        let stays = locked(host, held.as_ref())
+        let stays = locked(host, held.as_ref(), chosen_slot(host))
             || (now.saturating_sub(at) < 150 && hotbar_locked(host, n))
-            || (event.mapping == "key.swapOffhand" && locked(host, host.local_held_stack(Hand::Off).as_ref()));
+            || (event.mapping == "key.swapOffhand" && locked(host, host.local_held_stack(Hand::Off).as_ref(), locks::OFF_HAND));
         if !stays && event.mapping == "key.drop" && market::guards(host, held.as_ref()) {
             return Flow::Cancel;
         }
@@ -3171,6 +3340,9 @@ impl Hooks for Mod {
 
     // The game's own hearts and experience give way to the bars.
     fn gui_layer_pre(&self, host: &dyn ClientHost, event: &mut GuiLayerPreEvent<'_>) -> Flow {
+        if extras::layer(host, event.layer, event.draw, here(host)) {
+            return Flow::Cancel;
+        }
         let kind = match event.layer {
             "minecraft:player_health" => hud::Kind::Health,
             "minecraft:contextual_info_bar" => hud::Kind::Xp,
@@ -3181,6 +3353,7 @@ impl Hooks for Mod {
     }
 
     fn render_gui_post(&self, host: &dyn ClientHost, event: &mut RenderGuiPostEvent<'_>) {
+        extras::over_world(host, event.draw, here(host));
         if !on(host, "enabled") {
             return;
         }
@@ -3200,6 +3373,7 @@ impl Hooks for Mod {
     }
 
     fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
+        extras::geometry(host, event, here(host));
         if !lockable(host) {
             return;
         }
@@ -3285,13 +3459,41 @@ impl Hooks for Mod {
                 theme::tint(event.draw, stack, locks::hotbar(size, n));
                 event.draw.gui_draw_item_with(stack, locks::hotbar(size, n), None);
             }
-            if locked(host, stack.as_ref()) {
+            if locked(host, stack.as_ref(), n) {
                 locks::draw(event.draw, locks::hotbar(size, n));
             }
         }
     }
 
+    fn hud_status_layout(&self, _: &mut dyn ClientHost, event: &mut mod_api::HudStatusLayoutEvent<'_>) {
+        extras::status(event);
+    }
+    fn sky_environment(&self, _: &dyn ClientHost, event: &mut mod_api::SkyEnvironmentEvent) {
+        if let Some(day) = extras::day() {
+            event.day_time = day;
+        }
+    }
+    fn camera_type_cycle(&self, _: &mut dyn ClientHost, event: &mut mod_api::CameraTypeCycleEvent<'_>) {
+        if extras::skips_front() && *event.next == mod_api::CameraType::ThirdPersonFront {
+            *event.next = mod_api::CameraType::FirstPerson;
+        }
+    }
+    fn block_highlight(&self, host: &dyn ClientHost, _: &mut mod_api::BlockHighlightEvent) -> Flow {
+        if extras::replaces_outline(host, here(host)) { Flow::Cancel } else { Flow::Continue }
+    }
+    fn mouse_button_pre(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseButtonPreEvent) -> Flow {
+        if event.pressed {
+            extras::clicked(host, event.button);
+        }
+        Flow::Continue
+    }
+    fn render_frame_pre(&self, host: &mut dyn ClientHost, _: &mut mod_api::RenderFramePreEvent) {
+        extras::frame(host);
+    }
     fn screen_char_typed_pre(&self, host: &dyn ClientHost, event: &mut ScreenCharTypedPreEvent<'_>) -> Flow {
+        if extras::typed(host, event.screen.id, event.c) {
+            return Flow::Cancel;
+        }
         if searching(host, event.screen.id) {
             searches().typed(event.c);
             return Flow::Cancel;
@@ -3312,4 +3514,9 @@ fn line_of(text: Text) -> TooltipElement {
 /// The text of a tooltip's line; `None` for a picture.
 fn words(element: &TooltipElement) -> Option<&Text> {
     if let TooltipElement::Text(text, ..) = element { Some(text) } else { None }
+}
+
+/// Used by HQL's mixin of the swing.
+pub fn swing_length(asked: i32, base: i32) -> i32 {
+    hand::swing_length(asked, base)
 }

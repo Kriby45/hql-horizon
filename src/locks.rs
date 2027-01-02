@@ -41,19 +41,38 @@ impl Locks {
     }
 }
 
-/// What a lock is on: the one item the server gave a number of its own, else every stack of its
-/// kind, for nothing tells those apart. `item` is the game's own id of it.
-pub fn name(data: Option<&Compound>, item: &str) -> String {
+/// What a lock is on: the one item the server gave a number of its own, else what is in the place
+/// `slot` of the inventory, for nothing tells two stacks of a kind apart. `item` is the game's own
+/// id of it.
+pub fn name(data: Option<&Compound>, item: &str, slot: usize) -> String {
     if let Some(uuid) = data.and_then(|d| stack::text(d, "uuid")).filter(|u| !u.is_empty()) {
         return format!("uuid {uuid}");
     }
     let id = data.and_then(|d| stack::ids(d).into_iter().next());
-    format!("kind {}", id.as_deref().unwrap_or(item))
+    format!("slot {slot} {}", id.as_deref().unwrap_or(item))
 }
-pub fn of(host: &dyn mod_api::ClientHost, stack: &ItemStack) -> String {
-    name(stack::tag(stack), &stack.item().id(host).to_string())
+pub fn of(host: &dyn mod_api::ClientHost, stack: &ItemStack, slot: usize) -> String {
+    name(stack::tag(stack), &stack.item().id(host).to_string(), slot)
 }
-
+/// The off hand's place in the inventory.
+pub const OFF_HAND: usize = 40;
+/// The place in the inventory of slot `n` of a menu of `count` slots, when it is the player's own:
+/// the hotbar from 0, the three rows from 9, the armour from the boots at 36, the off hand.
+pub fn inventory(count: usize, n: usize) -> Option<usize> {
+    if !own(count).contains(&n) {
+        return None;
+    }
+    if count == 46 {
+        return Some(match n {
+            5..=8 => 44 - n,
+            9..=35 => n,
+            36..=44 => n - 36,
+            _ => OFF_HAND,
+        });
+    }
+    let at = n + 36 - count;
+    Some(if at < 27 { at + 9 } else { at - 27 })
+}
 /// Which of a menu's `count` slots are the player's own: the last 36, and in the inventory itself,
 /// the only one of 46, the armour and the off hand too.
 pub fn own(count: usize) -> Range<usize> {

@@ -284,6 +284,10 @@ impl Tally<'_> {
 }
 
 impl Prices {
+    /// The lowest price of id at the auctions; 0 where none is known.
+    pub fn lowest(&self, id: &str) -> f64 {
+        self.bins.get(id).copied().unwrap_or(0.0)
+    }
     pub fn learn(&mut self, news: News) {
         self.news += 1;
         match news {

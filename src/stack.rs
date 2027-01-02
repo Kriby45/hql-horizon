@@ -248,3 +248,29 @@ pub fn wanted(host: &dyn ClientHost, table: &Data, stack: &ItemStack, asked: &[S
     let short = known.map_or(&own[..], |item| item.short());
     Words { name: &name, lore: &lore, id, short }.closest(asked, in_lore).is_some()
 }
+/// An item's name with its master stars as red stars, in place of the red figure after the gold
+/// ones. `None` for a name without that figure.
+pub fn red_stars(name: &str) -> Option<String> {
+    let at = name.find(|c| ('\u{278a}'..='\u{278e}').contains(&c))?;
+    let figure = name[at..].chars().next()?;
+    let master = (u32::from(figure) - 0x278a + 1) as usize;
+    let tail = &name[at + figure.len_utf8()..];
+    let head = &name[..at];
+    let head = head.strip_suffix("\u{a7}c").unwrap_or(head);
+    let first = head.find('\u{272a}')?;
+    let total = head[first..].chars().take_while(|c| *c == '\u{272a}').count();
+    let (before, after) = (&head[..first], &head[first + total * '\u{272a}'.len_utf8()..]);
+    let gold = before.rmatch_indices('\u{a7}').next().map_or("\u{a7}6", |(i, _)| {
+        let end = before[i..].char_indices().nth(2).map_or(before.len(), |(n, _)| i + n);
+        &before[i..end]
+    });
+    let red = master.min(total);
+    let mut out = format!("{before}\u{a7}c{}", "\u{272a}".repeat(red));
+    if total > red {
+        out += gold;
+        out += &"\u{272a}".repeat(total - red);
+    }
+    out += after;
+    out += tail;
+    Some(out)
+}

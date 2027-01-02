@@ -37,6 +37,10 @@ fn a_command_has_its_shortcut_and_its_key() {
     p.point(|a| a == Action::Short(Edit::Add));
     p.click(0);
     p.kind("pets");
+    // Folded at first: its command alone.
+    assert!(!p.look().contains("> ... <") && p.ui.zones().iter().all(|z| z.1 != Action::Short(Edit::Key(0))));
+    p.point(|a| a == Action::Short(Edit::Open(0)));
+    assert!(p.click(0));
     p.point(|a| a == Action::Short(Edit::Key(0)));
     assert!(p.click(0) && p.key("q", true, None));
     assert_eq!(shortcuts::pressed("key.keyboard.q", 2), Some("pets".into()));
@@ -70,4 +74,26 @@ fn a_command_has_its_shortcut_and_its_key() {
     assert!(shortcuts::all().is_empty() && p.key("escape", false, None) && !p.ui.covers());
     use crate::{Show, opens};
     assert_eq!((opens("hql shortcut"), crate::whom("hql shortcut")), (Some(Show::Shortcuts), String::new()));
+}
+
+#[test]
+fn a_filter_keeps_a_shortcut_to_its_island_and_class() {
+    let lines = || ["[12] Alex (Tank X)".to_owned(), "[300] [MVP+] Steve (Berserk XL)".to_owned()].into_iter();
+    assert_eq!((shortcuts::class_of(lines(), "Steve"), shortcuts::class_of(lines(), "Al")), (Some("Berserk"), None));
+    let old = shortcuts::read("pets\t\tkey.keyboard.q\t0\n");
+    assert_eq!((old.len(), old[0].island.as_str(), old[0].class.as_str()), (1, "", ""));
+    let kept = shortcuts::read("pets\t\tkey.keyboard.q\t0\tCatacombs\tMage\n");
+    assert_eq!((kept[0].island.as_str(), kept[0].class.as_str()), ("Catacombs", "Mage"));
+    assert_eq!(shortcuts::read(&shortcuts::write(&kept)), kept);
+}
+#[test]
+fn a_filter_holds_many_and_can_be_turned_round() {
+    let two = shortcuts::ticked(&shortcuts::ticked("", false, "Garden"), false, "Private Island");
+    assert_eq!(two, "Private Island,Garden");
+    assert_eq!(shortcuts::ticked(&two, false, "Garden"), "Private Island");
+    let but = shortcuts::turned(&two);
+    assert_eq!((but.as_str(), shortcuts::turned(&but)), ("!Private Island,Garden", two.clone()));
+    let on = |filter: &str, here: &str| shortcuts::allows(filter, |name| name == here);
+    assert!(on(&two, "Garden") && !on(&two, "Hub") && !on(&but, "Garden") && on(&but, "Hub"));
+    assert!(on("", "Hub") && on("!", "Hub"));
 }

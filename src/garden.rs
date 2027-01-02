@@ -1400,7 +1400,10 @@ fn look_in(host: &dyn ClientHost, m: &mut Menu, g: &mut Garden, title: &str, sta
             g.names.learn(n, &names[n]);
             let state = plots::state(lines);
             g.states.insert(id, state);
-            if is("farm_plotmenu") && let Some(rgb) = state.rgb() {
+            g.infested.retain(|i| *i != id);
+            if state.pests > 0 {
+                g.infested.push(id);
+            }            if is("farm_plotmenu") && let Some(rgb) = state.rgb() {
                 m.frames.push((n, rgb));
             }
         }
@@ -1499,6 +1502,12 @@ fn map(draw: &mut dyn DrawContext, m: &mut Menu, g: &Garden, game: &Game<'_>, re
             let name = if id == 0 { "B" } else { g.names.name(id) };
             let name: String = name.chars().take(3).collect();
             draw.text(&name, [x + (CELL - draw.text_width(&name)) / 2.0, y + 4.0], 0xFFFF_FFFF, true);
+        }
+        if infested {
+            draw.fill([x, y, CELL, CELL], 0x70FF_2020);
+            for edge in [[x, y, CELL, 2.0], [x, y + CELL - 2.0, CELL, 2.0], [x, y + 2.0, 2.0, CELL - 4.0], [x + CELL - 2.0, y + 2.0, 2.0, CELL - 4.0]] {
+                draw.fill(edge, 0xFFFF_3030);
+            }
         }
         m.zones.push(([x, y, CELL, CELL], Press::Go(id)));
     }

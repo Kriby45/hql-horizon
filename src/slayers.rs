@@ -356,7 +356,7 @@ fn look(host: &dyn ClientHost, s: &mut Slay, feet: Point, now: u64) {
     let boost = if ui.hud.board.mayor.as_ref().is_some_and(|m| m.perks.iter().any(|p| p.contains("Slayer XP Buff"))) { 1.25 } else { 1.0 };
     if let Some(n) = which {
         let gain = s.quest.filter(|q| q.boss == n).map_or(0.0, |q| q.xp(boost));
-        if recent {
+        if recent && zone == Some(n) {
             texts[QUEST] = quest_lines(host, s, n, gain, now, &say);
             texts[METER] = if s.book.all[n].goal.is_some() || s.book.all[n].meter > 0.0 { s.book.all[n].meter_lines(gain, &say) } else { Vec::new() };
         }

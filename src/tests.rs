@@ -236,9 +236,9 @@ fn lang(text: &str) -> Vec<(String, String)> {
 impl Player {
     /// An inventory open in a window this large.
     fn new(w: f32, h: f32, tall: f32) -> Self {
-        let world = Fake { now: Cell::new(1000), french: lang(include_str!("../assets/hql/lang/fr_fr.json")), set: RefCell::default(), files: RefCell::default(), clipboard: RefCell::default(), shift: Cell::new(false), area: RefCell::default() };
+        let world = Fake { now: Cell::new(1000), french: lang(include_str!("../testdata/fr_fr.json")), set: RefCell::default(), files: RefCell::default(), clipboard: RefCell::default(), shift: Cell::new(false), area: RefCell::default() };
         let window = [((w - 176.0) / 2.0).floor(), ((h - tall) / 2.0).floor(), 176.0, tall];
-        let options = Options { place: Place::Mid, keys: [on("r"), on("u"), on("l"), on("o"), on("b"), on("v"), on("v"), on("g"), on("h"), on("c"), on("n"), on("j"), on("k"), on("y")], picks: [2, 2, 1, 1, 1, 2, 3], everywhere: false, colours: true, theme: 0, accent: 0xFFE5_7E2E, prices: true, span: crate::mytho::Span::Event, stays: crate::coords::USUAL, blasts: 0 };
+        let options = Options { place: Place::Mid, keys: [on("r"), on("u"), on("l"), on("o"), on("b"), on("v"), on("v"), on("g"), on("h"), on("c"), on("n"), on("j"), on("k"), on("y")], picks: [2, 2, 1, 1, 1, 2, 3, 0], hand_size: crate::hand::USUAL, everywhere: false, colours: true, theme: 0, accent: 0xFFE5_7E2E, prices: true, span: crate::mytho::Span::Event, stays: crate::coords::USUAL, blasts: 0 };
         Self { ui: Ui::default(), world, size: [w, h], window, mouse: [1.0, 1.0], options }
     }
     fn look(&mut self) -> String {
@@ -1126,7 +1126,7 @@ fn the_short_commands_stand_for_the_long() {
 #[test]
 fn both_languages_say_the_same_keys() {
     let keys = |text| lang(text).into_iter().map(|e| e.0).collect::<Vec<_>>();
-    assert_eq!(keys(include_str!("../assets/hql/lang/fr_fr.json")), keys(include_str!("../assets/hql/lang/en_us.json")));
+    assert_eq!(keys(include_str!("../testdata/fr_fr.json")), keys(include_str!("../assets/hql/lang/en_us.json")));
 }
 
 #[test]
@@ -1319,12 +1319,17 @@ fn a_lock_is_on_the_item_and_stays() {
         Compound::from_iter([("id".into(), text(id)), ("uuid".into(), text(uuid))])
     };
     let world = Player::new(640.0, 360.0, 166.0).world;
-    let one = locks::name(Some(&data("HYPERION", "a-1")), "minecraft:iron_sword");
-    assert_ne!(one, locks::name(Some(&data("HYPERION", "b-2")), "minecraft:iron_sword"), "another of its kind is free");
-    // Stacks without a number of their own go by their kind.
-    let kind = locks::name(Some(&data("ENCHANTED_DIAMOND", "")), "minecraft:diamond");
-    assert_eq!(kind, "kind ENCHANTED_DIAMOND");
-    assert_eq!(locks::name(None, "minecraft:diamond"), "kind minecraft:diamond");
+    let one = locks::name(Some(&data("HYPERION", "a-1")), "minecraft:iron_sword", 3);
+    assert_ne!(one, locks::name(Some(&data("HYPERION", "b-2")), "minecraft:iron_sword", 3), "another of its kind is free");
+    assert_eq!(one, locks::name(Some(&data("HYPERION", "a-1")), "minecraft:iron_sword", 20), "wherever it goes");
+    // Stacks without a number of their own go by their place: the others of the kind are free.
+    let kind = locks::name(Some(&data("ENCHANTED_DIAMOND", "")), "minecraft:diamond", 12);
+    assert_ne!(kind, locks::name(Some(&data("ENCHANTED_DIAMOND", "")), "minecraft:diamond", 13));
+    assert_eq!(kind, "slot 12 ENCHANTED_DIAMOND");
+    assert_eq!(locks::name(None, "minecraft:diamond", 0), "slot 0 minecraft:diamond");
+    // The same place seen from the inventory, from a chest and from the hotbar.
+    assert_eq!([locks::inventory(46, 36), locks::inventory(90, 81), locks::inventory(46, 9), locks::inventory(90, 54)], [Some(0), Some(0), Some(9), Some(9)]);
+    assert_eq!([locks::inventory(46, 45), locks::inventory(46, 5), locks::inventory(46, 2), locks::inventory(90, 3)], [Some(40), Some(39), None, None]);
     let mut all = Locks::new();
     assert!(!all.any(&world) && all.turn(&world, one.clone()) && all.turn(&world, kind.clone()));
     // Read again after a restart.
@@ -1592,4 +1597,12 @@ fn a_page_has_a_pin_or_a_graph() {
     let log = p.look();
     save("hql-graph.txt", log.clone());
     assert!(log.contains("coflnet.com") && log.contains("870"), "{log}");
+}
+
+#[test]
+fn master_stars_turn_red() {
+    let red = |name| crate::stack::red_stars(name);
+    assert_eq!(red("§dHyperion §6✪✪✪✪✪§c➌").as_deref(), Some("§dHyperion §6§c✪✪✪§6✪✪"));
+    assert_eq!(red("§dHyperion §6✪✪✪✪✪§c➎").as_deref(), Some("§dHyperion §6§c✪✪✪✪✪"));
+    assert_eq!(red("§dHyperion §6✪✪✪✪✪"), None);
 }

@@ -503,6 +503,98 @@ pub fn meter(title: &str, items: &[Option<Vec<String>>]) -> Option<(usize, Strin
     }
     some.then_some((boss, String::new(), None))
 }
+/// What an entry of an RNG Meter takes, and what the points are called in the menu `title`.
+/// `lines` are the entry's name and description, without their colours.
+pub fn needed(title: &str, lines: &[String]) -> Option<(&'static str, f64)> {
+    const SAID: [(&str, &str); 5] = [("Slayer XP:", "hql.meter.xp"), ("Dungeon Score:", "hql.meter.score"), ("Nucleus XP:", "hql.meter.nucleus"), ("Frozen Corpse XP:", "hql.meter.corpse"), ("Experimental XP:", "hql.meter.experiment")];
+    let mut progress = false;
+    for line in lines {
+        let line = line.trim();
+        if let Some((key, rest)) = SAID.iter().find_map(|(said, key)| Some((*key, line.strip_prefix(said)?))) {
+            return Some((key, parts(rest)?[1]));
+        }
+        // The bar under "Progress:" ends on "412,000/666k".
+        if progress && let Some([_, need]) = parts(line) {
+            let n = ["Catacombs", "Nucleus", "Corpse", "Experiment"].iter().position(|w| title.contains(w)).map_or(0, |n| n + 1);
+            let key = SAID[n].1;
+            return Some((key, need));
+        }
+        progress = line.starts_with("Progress:");
+    }
+    None
+}
+/// The names the markets may know an entry under, the likeliest first.
+pub fn sold_as(lines: &[String]) -> Vec<String> {
+    let Some(name) = lines.first().map(|n| crate::haul::bare(n)) else { return Vec::new() };
+    let roman = |l: &str| l.rsplit_once(' ').is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| "IVX".contains(c)));
+    let book = |of: &str| {
+        let (what, level) = crate::essence::level(of);
+        let what = what.replace([' ', '-'], "_").to_uppercase();
+        [format!("ENCHANTMENT_{what}_{level}"), format!("ENCHANTMENT_ULTIMATE_{what}_{level}")]
+    };
+    if let Some(of) = name.strip_prefix("Enchanted Book (").and_then(|b| b.strip_suffix(')')) {
+        return book(of).into();
+    }
+    if name == "Enchanted Book" {
+        return lines.iter().skip(1).map(|l| l.trim()).find(|l| roman(l)).map_or_else(Vec::new, |of| book(of).into());
+    }
+    if roman(&name) {
+        if name.contains(" Rune ") {
+            let (what, level) = crate::essence::level(&name);
+            return vec![format!("{}_{level}", what.replace(' ', "_").to_uppercase())];
+        }
+        return book(&name).into();
+    }
+    Vec::new()
+}
+/// What the cheapest dungeon chest holding each drop costs to open, floor by floor, from the
+/// official wiki's loot tables.
+const CHESTS: &str = include_str!("../assets/hql/chests.tsv");
+/// A drop's name as the table and the menus both give it: "enchanted book bank 1".
+fn drop_key(name: &str) -> String {
+    let mut words: Vec<String> = name.replace(['(', ')', '&'], " ").split_whitespace().map(str::to_lowercase).collect();
+    if let Some(last) = words.last_mut()
+        && let Some(n) = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"].iter().position(|r| r == last)
+    {
+        *last = (n + 1).to_string();
+    }
+    words.join(" ")
+}
+/// "F7" or "M3", as written in brackets in the menu's title or else in the entry.
+fn floor(title: &str, lines: &[String]) -> Option<String> {
+    std::iter::once(title).chain(lines.iter().map(String::as_str)).find_map(|text| {
+        text.split('(').skip(1).find_map(|part| {
+            let floor = part.split_once(')')?.0;
+            (floor.len() == 2 && floor.starts_with(['F', 'M']) && floor.ends_with(|c: char| c.is_ascii_digit())).then(|| floor.to_owned())
+        })
+    })
+}
+/// What opening the chest of a dungeon drop costs; `None` when the table does not say.
+pub fn chest_cost(title: &str, lines: &[String]) -> Option<f64> {
+    let floor = floor(title, lines)?;
+    let name = crate::haul::bare(lines.first()?);
+    let mut names = vec![drop_key(&name)];
+    // A book that names its enchantment on a line of its own.
+    if name == "Enchanted Book" {
+        names = lines.iter().skip(1).map(|l| drop_key(&format!("Enchanted Book {}", l.trim()))).collect();
+    } else if !name.starts_with("Enchanted Book") {
+        names.push(drop_key(&format!("Enchanted Book {name}")));
+    }
+    names.iter().find_map(|wanted| {
+        CHESTS.lines().find_map(|row| {
+            let mut cells = row.split('\t');
+            if cells.next() != Some(floor.as_str()) || drop_key(cells.next()?) != *wanted {
+                return None;
+            }
+            cells.next()?.trim().parse().ok()
+        })
+    })
+}
+/// "45.3", "1,204".
+pub fn ratio(coins: f64) -> String {
+    if coins.abs() < 100.0 { format!("{coins:.1}") } else { long(coins.round()) }
+}
+
 /// Whether the item of Maddox's menu can't be started here.
 pub fn refused(lines: &[String]) -> bool {
     lines.iter().any(|l| {

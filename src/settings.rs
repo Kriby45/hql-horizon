@@ -158,7 +158,7 @@ pub const FARMLOCK: usize = 12;
 pub const PEST: usize = 13;
 /// The numbers the player chooses among four: the setting, its name, the values, what they are
 /// called, and the one it starts at.
-pub const PICKS: [(&str, &str, [f64; 4], [&str; 4], usize); 7] = [
+pub const PICKS: [(&str, &str, [f64; 4], [&str; 4], usize); 8] = [
     ("slay_soon_at", "hql.pick.soon", [80.0, 85.0, 90.0, 95.0], ["hql.pick.80", "hql.pick.85", "hql.pick.90", "hql.pick.95"], 2),
     ("slay_frenzy_at", "hql.pick.frenzy", [1.0, 3.0, 5.0, 8.0], ["hql.pick.x1", "hql.pick.x3", "hql.pick.x5", "hql.pick.x8"], 2),
     ("slay_loot_min", "hql.pick.loot", [0.0, 10_000.0, 100_000.0, 1_000_000.0], ["hql.pick.all", "hql.pick.10k", "hql.pick.100k", "hql.pick.1m"], 1),
@@ -166,10 +166,12 @@ pub const PICKS: [(&str, &str, [f64; 4], [&str; 4], usize); 7] = [
     ("guest_dear", "hql.pick.dear", [2000.0, 4000.0, 6000.0, 10_000.0], ["hql.pick.2k", "hql.pick.4k", "hql.pick.6k", "hql.pick.10k"], 1),
     ("sea_count_at", "hql.pick.sea_count", [3.0, 5.0, 10.0, 20.0], ["hql.pick.n3", "hql.pick.n5", "hql.pick.n10", "hql.pick.n20"], 2),
     ("sea_time_at", "hql.pick.sea_time", [120.0, 180.0, 240.0, 300.0], ["hql.pick.m2", "hql.pick.m3", "hql.pick.m4", "hql.pick.m5"], 3),
+    ("hand_fatigue", "hql.pick.fatigue", [0.0, 1.0, 2.0, 3.0], ["hql.pick.f0", "hql.pick.f1", "hql.pick.f2", "hql.pick.f3"], 0),
 ];
 pub const SOON_AT: usize = 0;
 pub const SEA_COUNT: usize = 5;
 pub const SEA_TIME: usize = 6;
+pub const HAND_FATIGUE: usize = 7;
 pub const FRENZY_AT: usize = 1;
 pub const LOOT_FROM: usize = 2;
 pub const MELON_AT: usize = 3;
@@ -179,7 +181,7 @@ pub fn picked(host: &dyn mod_api::ClientHost, n: usize) -> usize {
     host.setting_choice(PICKS[n].0).map_or(PICKS[n].4, |v| (v as usize).min(3))
 }
 /// Every switch and what it starts as, those of the events' popups left out.
-pub const SWITCHES: [(&str, bool); 547] = [
+pub const SWITCHES: [(&str, bool); 554] = [
     ("rift_souls", true),
     ("rift_soulline", true),
     ("rift_ways", true),
@@ -537,8 +539,13 @@ pub const SWITCHES: [(&str, bool); 547] = [
     ("bag_missing", true),
     ("museum_missing", true),
     ("museum_tip", true),
+    ("meter_ratio", true),
+    ("meter_top", true),
     ("bag_tip", true),
     ("chat_copy", true),
+    ("chat_combo", false),
+    ("track_icons", false),
+    ("farm_particles", false),
     ("notifs_events", true),
     ("notifs_mining", true),
     ("notifs_foraging", true),
@@ -693,7 +700,9 @@ pub const SWITCHES: [(&str, bool); 547] = [
     ("diana_guess", true),
     ("diana_names", true),
     ("diana_answers", false),
-    ("bind_lines", true),
+    ("bind_lines", false),
+    ("red_stars", false),
+    ("storage_clear", false),
     ("sack_panel", true),
     ("pet_name", true),
     ("pet_level", true),
@@ -775,6 +784,8 @@ enum Row {
     Notice(usize),
     /// One of PICKS.
     Pick(usize),
+    /// The size of the item in hand, a step at a time.
+    HandSize,
 }
 /// What there is for one slayer: its boss, its minibosses, what is its own, and what shows or not.
 fn slayer(boss: [&'static str; 6], minis: &[&'static str], own: Vec<Row>, view: &[&'static str]) -> Vec<Row> {
@@ -819,11 +830,11 @@ fn rows(section: usize) -> Vec<Row> {
     match section {
         INVENTORY => {
             let mut all = vec![Row::Big("hql.buttons", Action::Buttons), Row::Place];
-            all.extend(switches(&["storage", "market_search", "bag_missing", "museum_missing", "chest_value", "rarity_colors", "equipment", "next_event", "bind_lines", "buttons_everywhere"]));
+            all.extend(switches(&["storage", "storage_clear", "market_search", "bag_missing", "museum_missing", "chest_value", "rarity_colors", "red_stars", "equipment", "next_event", "bind_lines", "buttons_everywhere"]));
             all
         }
         HUD => {
-            let mut all = vec![Row::Big("hql.set.edit", Action::Layout), Row::Title("hql.hud.perf")];
+            let mut all = vec![Row::Big("hql.set.edit", Action::Layout), Row::Big("hql.set.extras", Action::Extras), Row::Title("hql.hud.perf")];
             all.extend((0..3).map(Row::Panel));
             all.push(Row::Title("hql.hud.bars"));
             all.extend((6..12).map(Row::Panel));
@@ -837,6 +848,7 @@ fn rows(section: usize) -> Vec<Row> {
             all.push(Row::Title("hql.set.more"));
             all.extend(switches(&["etherwarp", "essence_shop", "sack_panel", "shard_prices", "trade_value"]));
             all.push(Row::Panel(SOULFLOW));
+            all.extend([Row::Title("hql.hand"), Row::HandSize, Row::Pick(HAND_FATIGUE)]);
             all.push(Row::Title("hql.souls"));
             all.extend(switches(&["fairy_souls", "fairy_track"]));
             all.extend([Row::Title("hql.zone.g.npc"), Row::Switch("npc_players"), zone(zones::RELAY), Row::Title("hql.zone.g.quests")]);
@@ -846,7 +858,7 @@ fn rows(section: usize) -> Vec<Row> {
             all.extend(switches(&["party_warp", "party_transfer", "party_allinvite", "party_invite", "party_kuudra"]));
             all
         }
-        TIPS => switches(&["item_prices", "museum_tip", "bag_tip", "enchant_colors", "enchant_missing", "hotm_tip", "hotf_tip", "minion_xp"]),
+        TIPS => switches(&["item_prices", "meter_ratio", "meter_top", "museum_tip", "bag_tip", "enchant_colors", "enchant_missing", "hotm_tip", "hotf_tip", "minion_xp"]),
         POPUP => {
             let mut all: Vec<_> = EVENTS.iter().map(|e| Row::Switch(e.key)).chain([Row::Switch("pop_mines"), fest(1)]).collect();
             all.extend([Row::Title("hql.year.g.jerry"), fest(11)]);
@@ -1096,7 +1108,7 @@ fn rows(section: usize) -> Vec<Row> {
             all
         }
         MONEY => {
-            let mut all = vec![Row::Open("hql.set.move", Action::Layout), Row::Title("hql.zone.g.show")];
+            let mut all = vec![Row::Open("hql.set.move", Action::Layout), Row::Switch("track_icons"), Row::Title("hql.zone.g.show")];
             all.extend([zones::ORDERS, zones::LIMIT, zones::PURSE].map(zone));
             all.push(Row::Title("hql.zone.g.help"));
             all.extend(switches(&["order_marks", "ah_copy", "craft_profit", "kat_profit", "bits_worth"]));
@@ -1139,7 +1151,7 @@ fn rows(section: usize) -> Vec<Row> {
             all.extend([farm(1), farm(2)]);
             all.extend(switches(&["farm_fortune", "farm_hoe", "farm_walk", "farm_angle", "farm_mooshroom"]));
             all.extend([Row::Title("hql.farm.g.comfort"), Row::Key(FARMLOCK, "key.hql.farmlock")]);
-            all.extend(switches(&["farm_wrong_stop", "farm_glow", "farm_slow", "farm_keys", "farm_presets", "farm_start"]));
+            all.extend(switches(&["farm_wrong_stop", "farm_glow", "farm_slow", "farm_keys", "farm_presets", "farm_start", "farm_particles"]));
             all.extend([farm(3), Row::Title("hql.mine.trackers"), farm(4), farm(5)]);
             all.extend(switches(&["farm_rare_hide", "farm_total"]));
             all.extend([Row::Open("hql.mine.restart", Action::Farm), Row::Open("hql.set.move", Action::Layout)]);
@@ -1190,7 +1202,7 @@ fn rows(section: usize) -> Vec<Row> {
             all
         }
         CHAT => {
-            let mut all = switches(&["chat_tabs", "chat_prefix", "chat_keep", "chat_stack", "chat_coords", "chat_copy"]);
+            let mut all = switches(&["chat_tabs", "chat_prefix", "chat_keep", "chat_stack", "chat_coords", "chat_copy", "chat_combo"]);
             all.push(Row::Key(COPY, "key.hql.copy"));
             all
         }
@@ -1327,6 +1339,10 @@ pub struct Menu {
     writes: Option<(usize, bool)>,
     written: Field,
     waits: Option<usize>,
+    /// The shortcut whose filter is being chosen, the class one or the island one.
+    picks: Option<(usize, bool)>,
+    /// The shortcut shown whole; the others show their command alone.
+    unfolded: Option<usize>,
     /// Whether the warps are listed, not the player's own.
     warps: bool,
 }
@@ -1380,6 +1396,7 @@ fn words(world: &dyn World, row: &Row, title: &str) -> String {
         Row::Heard => say(HEARD) + " " + &say("hql.sound.help"),
         Row::Shortcuts => ["custom", "warps", "add"].map(|key| say(&format!("hql.short.{key}"))).join(" "),
         Row::Notice(n) => format!("{title} notif popup {}", notice(world, *n)),
+        Row::HandSize => say("hql.hand.size"),
         Row::Pick(n) => format!("{title} {} {}", say(PICKS[*n].1), PICKS[*n].3.map(say).join(" ")),
         Row::Title(_) | Row::End => String::new(),
     }
@@ -1540,7 +1557,7 @@ impl Menu {
     pub fn forget(&mut self) {
         self.focused = false;
         self.picker = None;
-        (self.writes, self.waits) = (None, None);
+        (self.writes, self.waits, self.picks, self.unfolded) = (None, None, None, None);
         if !self.query.text.is_empty() {
             self.query.set(String::new());
             self.scroll = 0.0;
@@ -1562,12 +1579,31 @@ impl Menu {
         match what {
             Edit::Warps(on) => (self.warps, self.scroll) = (on, 0.0),
             Edit::Add => {
+                (self.picks, self.unfolded) = (None, None);
                 if shortcuts::add() {
                     self.write(0, false);
                     self.scroll = 0.0;
                 }
             }
-            Edit::Remove(n) => shortcuts::remove(n),
+            Edit::Remove(n) => {
+                (self.picks, self.unfolded) = (None, None);
+                shortcuts::remove(n);
+            }
+            Edit::Open(n) => {
+                (self.picks, self.waits) = (None, None);
+                self.unfolded = (self.unfolded != Some(n)).then_some(n);
+            }
+            Edit::Filter(n, class) => self.picks = (self.picks != Some((n, class))).then_some((n, class)),
+            Edit::Tick(n, class, at) => {
+                if let (Some(one), Some(name)) = (shortcuts::all().get(n), shortcuts::choices(class).get(at)) {
+                    shortcuts::limit(n, class, &shortcuts::ticked(if class { &one.class } else { &one.island }, class, name));
+                }
+            }
+            Edit::Mode(n, class) => {
+                if let Some(one) = shortcuts::all().get(n) {
+                    shortcuts::limit(n, class, &shortcuts::turned(if class { &one.class } else { &one.island }));
+                }
+            }
             Edit::Write(n, alias) => self.write(n, alias),
             Edit::Key(n) if right => shortcuts::bind(n, "", 0),
             Edit::Key(n) => self.waits = Some(n),
@@ -1598,6 +1634,10 @@ impl Menu {
     }
     fn write(&mut self, n: usize, alias: bool) {
         if let Some(one) = shortcuts::all().get(n) {
+            // What stands for it is among the details.
+            if alias {
+                self.unfolded = Some(n);
+            }
             self.written.set(if alias { one.alias.clone() } else { one.command.clone() });
             self.writes = Some((n, alias));
         }
@@ -1606,8 +1646,13 @@ impl Menu {
     pub fn catch(&mut self, name: &str, held: u32, repeat: bool) -> bool {
         let Some(n) = self.waits else { return false };
         let key = name.strip_prefix("key.keyboard.").unwrap_or(name);
-        // Shift, control and alt go with a key, they aren't one.
-        if repeat || ["shift", "control", "alt"].iter().any(|k| key.ends_with(&format!(".{k}"))) {
+        if repeat {
+            return true;
+        }
+        // Alone, shift, control or alt is the key; another one pressed after it takes its place.
+        let own = shortcuts::own_bit(name);
+        if own != 0 {
+            shortcuts::bind(n, name, held & 7 & !own);
             return true;
         }
         match key {
@@ -1995,6 +2040,16 @@ impl Menu {
                 let all = names.into_iter().zip(["0", "1", "2", "3"]).enumerate().map(|(i, (name, value))| (name.to_owned(), value, options.picks[*n] == i)).collect();
                 choice(p, name, key, all)
             }
+            Row::HandSize => {
+                card(p, [x, y, w, 21.0]);
+                p.text(&world.say("hql.hand.size"), x + 7.0, y + 7.0, paint::WHITE);
+                let now = options.hand_size.min(crate::hand::SIZES.len() - 1);
+                let to = |n: usize| Action::Set(crate::hand::KEY, crate::hand::PLACES[n.min(crate::hand::SIZES.len() - 1)]);
+                button(p, view, [x + w - 86.0, y + 3.0, 17.0, 15.0], "-", false, to(now.saturating_sub(1)));
+                p.centred(crate::hand::SIZES[now], [x + w - 69.0, y + 3.0, 46.0, 15.0], paint::WHITE);
+                button(p, view, [x + w - 23.0, y + 3.0, 17.0, 15.0], "+", false, to(now + 1));
+                y + 21.0 + GAP
+            }
             Row::Key(n, name) => {
                 card(p, [x, y, w, 21.0]);
                 p.text(&world.say(name), x + 7.0, y + 7.0, paint::WHITE);
@@ -2088,13 +2143,18 @@ impl Menu {
                     return y + GAP;
                 }
                 for (n, one) in shortcuts::all().iter().enumerate() {
-                    if overlaps([x, y, w, 43.0], view) {
-                        card(p, [x, y, w, 43.0]);
+                    let picks = self.picks.filter(|pick| pick.0 == n).map(|pick| pick.1);
+                    // The list to tick is under the two filters, after the button that turns it.
+                    let open = self.unfolded == Some(n);
+                    let listed = picks.map_or(0.0, |class| 19.0 + shortcuts::choices(class).len() as f32 * 17.0);
+                    let tall = if open { 61.0 + listed } else { 25.0 };
+                    if overlaps([x, y, w, tall], view) {
+                        card(p, [x, y, w, tall]);
                         let half = ((w - 16.0) / 2.0).floor();
                         for (alias, rect, text, hint) in [
-                            (false, [x + 6.0, y + 5.0, w - 31.0, 15.0], &one.command, "hql.short.command"),
+                            (false, [x + 6.0, y + 5.0, w - 48.0, 15.0], &one.command, "hql.short.command"),
                             (true, [x + 6.0, y + 23.0, half, 15.0], &one.alias, "hql.short.alias"),
-                        ] {
+                        ].into_iter().take(if open { 2 } else { 1 }) {
                             let on = self.writes == Some((n, alias));
                             let lit = p.hover(rect) && overlaps(rect, view);
                             p.framed(rect, if on || lit { paint::ORANGE } else { paint::EDGE }, paint::WELL);
@@ -2109,12 +2169,40 @@ impl Menu {
                             press(p, view, rect, Action::Short(Edit::Write(n, alias)));
                         }
                         button(p, view, [x + w - 21.0, y + 5.0, 15.0, 15.0], "x", false, Action::Short(Edit::Remove(n)));
+                        button(p, view, [x + w - 39.0, y + 5.0, 15.0, 15.0], "", open, Action::Short(Edit::Open(n)));
+                        p.unfold(x + w - 35.0, y + 10.0, open, paint::WHITE);
+                    }
+                    if open && overlaps([x, y, w, tall], view) {
+                        let half = ((w - 16.0) / 2.0).floor();
                         let waits = self.waits == Some(n);
                         let label = if waits { "> ... <".to_owned() } else { format!("{} : {}", world.say("hql.short.key"), if one.key.is_empty() { "-" } else { &one.label }) };
                         let label = p.fit(&label, half - 6.0);
                         button(p, view, [x + 10.0 + half, y + 23.0, half, 15.0], &label, waits, Action::Short(Edit::Key(n)));
+                        for (class, left, key, only) in [(false, x + 6.0, "hql.short.island", &one.island), (true, x + 10.0 + half, "hql.short.class", &one.class)] {
+                            let (but, names) = shortcuts::held_by(only);
+                            let said = match names.join(", ") {
+                                none if none.is_empty() => world.say("hql.short.any"),
+                                names if but => format!("{} {names}", world.say("hql.short.but")),
+                                names => names,
+                            };
+                            let label = p.fit(&format!("{} : {said}", world.say(key)), half - 6.0);
+                            button(p, view, [left, y + 41.0, half, 15.0], &label, picks == Some(class), Action::Short(Edit::Filter(n, class)));
+                        }
+                        if let Some(class) = picks {
+                            let (but, names) = shortcuts::held_by(if class { &one.class } else { &one.island });
+                            let mode = world.say(if but { "hql.short.exclude" } else { "hql.short.include" });
+                            button(p, view, [x + 6.0, y + 59.0, w - 12.0, 15.0], &mode, but, Action::Short(Edit::Mode(n, class)));
+                            for (at, name) in shortcuts::choices(class).iter().enumerate() {
+                                let top = y + 78.0 + at as f32 * 17.0;
+                                if overlaps([x, top, w, 16.0], view) {
+                                    p.fill([x + 6.0, top, w - 12.0, 16.0], if at % 2 == 0 { paint::OFF } else { paint::DEEP });
+                                    p.text(name, x + 11.0, top + 4.0, paint::WHITE);
+                                    slider(p, view, [x + w - 46.0, top + 1.0], names.contains(name), Action::Short(Edit::Tick(n, class, at)));
+                                }
+                            }
+                        }
                     }
-                    y += 43.0 + GAP;
+                    y += tall + GAP;
                 }
                 y
             }
