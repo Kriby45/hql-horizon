@@ -1,10 +1,10 @@
 id = "hql"
 name = "Hypixel Quality Life - (HQL)"
-version = "1.1.0"
+version = "1.2.0"
 description = "An all-in-one companion for Hypixel SkyBlock: every item and its recipes beside your inventory, your whole storage on one screen, prices, a HUD you can move, event timers, and help for slayers, mining, farming, foraging, fishing, Diana, the Rift and more. Open its menu with /hql."
 authors = ["Kriby45"]
-credits = "Features inspired by NotEnoughUpdates, SkyHanni, Skyblocker and SkyblockOverhaul. Developed with Claude: Opus 5.6."
-license = "MIT"
+credits = "Features inspired by NotEnoughUpdates, SkyHanni, Skyblocker and SkyblockOverhaul; the extras are after NoammAddons and Devonian. Developed with Claude: Opus 5.6."
+license = "GPL-3.0-or-later"
 api = "0.2"
 side = "client"
 capabilities = ["registries"]
@@ -62,3 +62,35 @@ target = "horizon_client::game::sign_edit::Game::close_sign_editor"
 kind = "HEAD"
 helper = "src/mixins/sign_search.rs"
 bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "swing"
+target = "horizon_client::game::hand::Game::try_swing_hand"
+kind = "MODIFY_EXPRESSION_VALUE"
+selector = "swing_duration(animation, dig_speed, fatigue)"
+ordinal = 0
+require = 1
+helper = "src/mixins/swing.rs"
+bindings = [{ name = "duration", ty = "i32", value = "$value" }, { name = "animation", ty = "SwingAnimation", value = "animation" }]
+[[native.mixin]]
+id = "storage_panel"
+target = "horizon_client::game::storage::Game::draw_chest_screen"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/storage_panel.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }, { name = "batch", ty = "&mut horizon_client::hud::HudBatch", value = "batch" }]
+[[native.mixin]]
+id = "crumbs_mined"
+target = "horizon_client::game::block_particles::Game::destroy_particles"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/crumbs_mined.rs"
+bindings = [{ name = "pos", ty = "[i32; 3]", value = "pos" }]
+
+[[native.mixin]]
+id = "crumbs_mining"
+target = "horizon_client::game::block_particles::Game::crack_particle"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/crumbs_mining.rs"
+bindings = [{ name = "pos", ty = "[i32; 3]", value = "pos" }]

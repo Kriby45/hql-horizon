@@ -12,3 +12,6 @@ SBO (Apache-2.0, https://github.com/SkyblockOverhaul/SBO), SkyHanni, Skyblocker,
 Skyblock Profile Viewer, Custom Scoreboard and SkyOcean.
 
 Their authors did not make this mod and do not support it.
+
+The extras window (src/extras) came from Dungeon Explorer and is after NoammAddons (Noamm and contributors, GPL-3.0)
+and Devonian (DocilElm and Ch1ck3nNeedsRNG, GPL-3.0), written anew in Rust. With it, HQL is under GPL-3.0-or-later.
